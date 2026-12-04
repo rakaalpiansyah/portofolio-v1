@@ -48,6 +48,7 @@ export default function Experience() {
   const sectionRef = useRef(null);
   const toolkitDetailRef = useRef(null);
   const marqueeWrapRef = useRef(null);
+  const marqueeSkewRef = useRef(null);
   const marqueeRow1DriftRef = useRef(null);
   const marqueeRow2DriftRef = useRef(null);
 
@@ -114,6 +115,10 @@ export default function Experience() {
       );
 
       if (marqueeWrapRef.current && marqueeRow1DriftRef.current && marqueeRow2DriftRef.current) {
+        const skewTo = marqueeSkewRef.current
+          ? gsap.quickTo(marqueeSkewRef.current, 'skewX', { duration: 0.35, ease: 'power3.out' })
+          : null;
+
         gsap.fromTo(
           marqueeRow1DriftRef.current,
           { x: -60 },
@@ -125,6 +130,15 @@ export default function Experience() {
               start: 'top bottom',
               end: 'bottom top',
               scrub: 0.8,
+              onUpdate: (self) => {
+                if (skewTo) {
+                  const clampedSkew = Math.max(-2.4, Math.min(2.4, self.getVelocity() * -0.0016));
+                  skewTo(clampedSkew);
+                }
+              },
+              onScrubComplete: () => {
+                if (skewTo) skewTo(0);
+              },
             },
           }
         );
@@ -146,7 +160,10 @@ export default function Experience() {
       }
     }, section);
 
-    return () => ctx.revert();
+    return () => {
+      if (marqueeSkewRef.current) gsap.set(marqueeSkewRef.current, { clearProps: 'transform' });
+      ctx.revert();
+    };
   }, []);
 
   useEffect(() => {
@@ -189,16 +206,12 @@ export default function Experience() {
       id="experience"
       ref={sectionRef}
       data-canvas-theme="mist"
-      className="relative w-full bg-[#F5F4F0] text-[#0B0E1A] pt-20 md:pt-28 border-t border-[#0B0E1A]/10 overflow-hidden"
+      className="relative isolate w-full bg-[#F5F4F0] text-[#0B0E1A] pt-20 md:pt-28 border-t border-[#0B0E1A]/10 overflow-hidden"
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 pb-16 md:pb-24 space-y-12">
         {/* Header + Track Record Filter Tabs */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
-            <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.12em] text-[#4A5068] mb-4">
-              <span className="text-[#C92A1D] font-semibold">(07)</span>
-              <span>{t.experience.indexLabel}</span>
-            </div>
             <h2 className="kx-display text-[clamp(2.8rem,6.2vw,5.25rem)] leading-[0.86] text-[#0B0E1A]">
               <span className="block overflow-hidden pb-[0.04em]">
                 <span className="exp-line-inner block">{t.experience.headingLine1}</span>
@@ -226,7 +239,7 @@ export default function Experience() {
                     type="button"
                     onClick={() => setExpFilter(tab.id)}
                     aria-pressed={active}
-                    className={`min-h-[40px] px-4 rounded-full font-mono text-xs uppercase tracking-[0.06em] transition-colors ${
+                    className={`min-h-[44px] px-4 rounded-full font-mono text-xs uppercase tracking-[0.06em] transition-colors ${
                       active
                         ? 'bg-[#0B0E1A] text-white font-semibold'
                         : 'text-[#4A5068] hover:text-[#0B0E1A]'
@@ -242,88 +255,100 @@ export default function Experience() {
 
         {/* 12-Column Career Track Record + Categorized Toolkit Inspector */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Left 7 Columns: Editorial Accordion Rows */}
+          {/* Left 7 Columns: Smooth Grid-Row Accordion Rows */}
           <div className="exp-list-col lg:col-span-7 border-b border-[#0B0E1A]/15">
             {filteredExp.map((exp) => {
               const isOpen = expandedId === exp.id;
               return (
                 <div key={exp.id} className="exp-row-item border-t border-[#0B0E1A]/15">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isOpen ? null : exp.id)}
-                    aria-expanded={isOpen}
-                    className="w-full py-6 text-left group flex items-start justify-between gap-4 transition-colors"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 flex-1 items-baseline">
-                      <span className="sm:col-span-4 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#C92A1D] tabular-nums">
-                        {exp.period}
+                  <h3 className="m-0 font-normal">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isOpen ? null : exp.id)}
+                      aria-expanded={isOpen}
+                      className="w-full min-h-[44px] py-6 text-left group flex items-start justify-between gap-4 transition-colors"
+                    >
+                      <span className="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 flex-1 items-baseline">
+                        <span className="sm:col-span-4 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#C92A1D] tabular-nums">
+                          {exp.period}
+                        </span>
+                        <span className="sm:col-span-8 block">
+                          <span className="kx-display text-3xl sm:text-4xl text-[#0B0E1A] leading-none block group-hover:translate-x-1.5 transition-transform duration-200">
+                            {exp.role}
+                          </span>
+                          <span className="font-mono text-xs uppercase tracking-[0.08em] text-[#4A5068] mt-1.5 block">
+                            {exp.company}
+                          </span>
+                        </span>
                       </span>
-                      <div className="sm:col-span-8">
-                        <h3 className="kx-display text-3xl sm:text-4xl text-[#0B0E1A] leading-none group-hover:translate-x-1.5 transition-transform duration-200">
-                          {exp.role}
-                        </h3>
-                        <p className="font-mono text-xs uppercase tracking-[0.08em] text-[#4A5068] mt-1.5">
-                          {exp.company}
-                        </p>
-                      </div>
-                    </div>
 
-                    <span className="min-w-[40px] min-h-[40px] rounded-full border border-[#0B0E1A]/15 group-hover:border-[#C92A1D] flex items-center justify-center shrink-0 transition-colors">
-                      {isOpen ? (
-                        <CaretDown
-                          weight="bold"
-                          className="w-4 h-4 text-[#C92A1D]"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <ArrowRight
-                          weight="bold"
-                          className="w-4 h-4 text-[#0B0E1A] group-hover:text-[#C92A1D] group-hover:-rotate-45 transition-all duration-200"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </span>
-                  </button>
+                      <span className="min-w-[44px] min-h-[44px] rounded-full border border-[#0B0E1A]/15 group-hover:border-[#C92A1D] flex items-center justify-center shrink-0 transition-colors">
+                        {isOpen ? (
+                          <CaretDown
+                            weight="bold"
+                            className="w-4 h-4 text-[#C92A1D]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ArrowRight
+                            weight="bold"
+                            className="w-4 h-4 text-[#0B0E1A] group-hover:text-[#C92A1D] group-hover:-rotate-45 transition-all duration-200"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                    </button>
+                  </h3>
 
-                  {isOpen && (
-                    <div className="pb-6 pl-0 sm:pl-[33.333%] space-y-4">
-                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[#4A5068]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin weight="bold" className="w-3.5 h-3.5 text-[#C92A1D]" aria-hidden="true" />
-                          <span>{exp.location}</span>
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#0B0E1A]/12 text-[#0B0E1A]">
-                          {exp.tag}
-                        </span>
-                      </div>
-
-                      <ul className="space-y-2">
-                        {exp.highlights.map((item, idx) => (
-                          <li
-                            key={idx}
-                            className="text-sm text-[#0B0E1A] leading-relaxed flex items-start gap-2.5"
-                          >
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#C92A1D] mt-2 shrink-0"
+                  <div
+                    className="kx-accordion-panel"
+                    data-open={isOpen ? 'true' : 'false'}
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="kx-accordion-inner">
+                      <div className="pb-6 pl-0 sm:pl-[33.333%] space-y-4">
+                        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[#4A5068]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin
+                              weight="bold"
+                              className="w-3.5 h-3.5 text-[#C92A1D]"
                               aria-hidden="true"
                             />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {exp.skills.map((skill) => (
-                          <span
-                            key={skill}
-                            className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white border border-[#0B0E1A]/12 text-[#0B0E1A]"
-                          >
-                            {skill}
+                            <span>{exp.location}</span>
                           </span>
-                        ))}
+                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#0B0E1A]/12 text-[#0B0E1A]">
+                            {exp.tag}
+                          </span>
+                        </div>
+
+                        <ul className="space-y-2">
+                          {exp.highlights.map((item, idx) => (
+                            <li
+                              key={idx}
+                              className="text-sm text-[#0B0E1A] leading-relaxed flex items-start gap-2.5"
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-[#C92A1D] mt-2 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {exp.skills.map((skill) => (
+                            <span
+                              key={skill}
+                              className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white border border-[#0B0E1A]/12 text-[#0B0E1A]"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}
@@ -340,13 +365,13 @@ export default function Experience() {
               </span>
             </div>
 
-            {/* Category Filter Chips */}
+            {/* Category Filter Chips (44px min height) */}
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => handleCategoryPick('all')}
                 aria-pressed={techCategory === 'all'}
-                className={`min-h-[36px] px-3 rounded-full font-mono text-[11px] uppercase tracking-[0.06em] border transition-colors ${
+                className={`min-h-[44px] px-3.5 rounded-full font-mono text-[11px] uppercase tracking-[0.06em] border transition-colors ${
                   techCategory === 'all'
                     ? 'bg-[#C92A1D] border-[#C92A1D] text-white font-semibold'
                     : 'bg-[#F5F4F0] border-[#0B0E1A]/12 text-[#4A5068] hover:text-[#0B0E1A]'
@@ -362,7 +387,7 @@ export default function Experience() {
                     type="button"
                     onClick={() => handleCategoryPick(cat.id)}
                     aria-pressed={active}
-                    className={`min-h-[36px] px-3 rounded-full font-mono text-[11px] uppercase tracking-[0.06em] border transition-colors ${
+                    className={`min-h-[44px] px-3.5 rounded-full font-mono text-[11px] uppercase tracking-[0.06em] border transition-colors ${
                       active
                         ? 'bg-[#C92A1D] border-[#C92A1D] text-white font-semibold'
                         : 'bg-[#F5F4F0] border-[#0B0E1A]/12 text-[#4A5068] hover:text-[#0B0E1A]'
@@ -374,7 +399,7 @@ export default function Experience() {
               })}
             </div>
 
-            {/* Interactive Technology Buttons */}
+            {/* Interactive Technology Buttons (44px min height) */}
             <div className="flex flex-wrap gap-2">
               {visibleTools.map((tool) => {
                 const isSelected = activeTechId === tool.id;
@@ -384,7 +409,7 @@ export default function Experience() {
                     type="button"
                     onClick={() => setActiveTechId(tool.id)}
                     aria-pressed={isSelected}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl font-mono text-xs border transition-colors ${
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl font-mono text-xs border transition-colors ${
                       isSelected
                         ? 'bg-[#0B0E1A] border-[#0B0E1A] text-white font-semibold'
                         : 'bg-white border-[#0B0E1A]/15 text-[#0B0E1A] hover:border-[#C92A1D] hover:text-[#C92A1D]'
@@ -440,42 +465,44 @@ export default function Experience() {
         </div>
       </div>
 
-      {/* Single Marquee on Entire Page: Dual-Row Opposing Stack Strip with Scroll Drift */}
+      {/* Single Marquee on Entire Page: Dual-Row Opposing Stack Strip with Velocity Skew & Scroll Drift */}
       <div
         ref={marqueeWrapRef}
         data-thread-anchor="experience-marquee"
         className="kx-marquee-wrap border-y border-[#0B0E1A]/12 bg-white py-6 sm:py-8 overflow-hidden select-none"
         aria-label="Engineering Stack Ticker"
       >
-        <div ref={marqueeRow1DriftRef} className="will-change-transform mb-3">
-          <div className="kx-marquee-track flex items-center gap-8">
-            {[...MARQUEE_ROW_ONE, ...MARQUEE_ROW_ONE].map((item, idx) => (
-              <span
-                key={idx}
-                className="kx-display italic text-3xl sm:text-5xl leading-none text-[#0B0E1A] whitespace-nowrap inline-flex items-center gap-8"
-              >
-                <span>{item}</span>
-                <span className="text-[#C92A1D] text-xl not-italic" aria-hidden="true">
-                  /
+        <div ref={marqueeSkewRef}>
+          <div ref={marqueeRow1DriftRef} className="mb-3">
+            <div className="kx-marquee-track flex items-center gap-8">
+              {[...MARQUEE_ROW_ONE, ...MARQUEE_ROW_ONE].map((item, idx) => (
+                <span
+                  key={idx}
+                  className="kx-display italic text-3xl sm:text-5xl leading-none text-[#0B0E1A] whitespace-nowrap inline-flex items-center gap-8"
+                >
+                  <span>{item}</span>
+                  <span className="text-[#C92A1D] text-xl not-italic" aria-hidden="true">
+                    /
+                  </span>
                 </span>
-              </span>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div ref={marqueeRow2DriftRef} className="will-change-transform">
-          <div className="kx-marquee-track-reverse flex items-center gap-8">
-            {[...MARQUEE_ROW_TWO, ...MARQUEE_ROW_TWO].map((item, idx) => (
-              <span
-                key={idx}
-                className="kx-display italic text-3xl sm:text-5xl leading-none text-[#C92A1D] whitespace-nowrap inline-flex items-center gap-8"
-              >
-                <span>{item}</span>
-                <span className="text-[#0B0E1A] text-xl not-italic" aria-hidden="true">
-                  /
+          <div ref={marqueeRow2DriftRef}>
+            <div className="kx-marquee-track-reverse flex items-center gap-8">
+              {[...MARQUEE_ROW_TWO, ...MARQUEE_ROW_TWO].map((item, idx) => (
+                <span
+                  key={idx}
+                  className="kx-display italic text-3xl sm:text-5xl leading-none text-[#C92A1D] whitespace-nowrap inline-flex items-center gap-8"
+                >
+                  <span>{item}</span>
+                  <span className="text-[#0B0E1A] text-xl not-italic" aria-hidden="true">
+                    /
+                  </span>
                 </span>
-              </span>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>

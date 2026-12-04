@@ -5,7 +5,14 @@ export default function CustomCursor({ activeTheme = 'light' }) {
   const ringRef = useRef(null);
   const badgeRef = useRef(null);
   const themeRef = useRef(activeTheme);
+  const syncRef = useRef(null);
   themeRef.current = activeTheme;
+
+  useEffect(() => {
+    if (syncRef.current) {
+      syncRef.current();
+    }
+  }, [activeTheme]);
 
   useEffect(() => {
     if (
@@ -21,10 +28,21 @@ export default function CustomCursor({ activeTheme = 'light' }) {
     let mouseY = -120;
     let ringX = -120;
     let ringY = -120;
+    let ringScale = 0.82;
+    let targetScale = 0.82;
     let visible = false;
     let hovered = false;
+    let pressed = false;
     let labelText = '';
     let animId = null;
+
+    const prevState = {
+      visible: null,
+      hovered: null,
+      pressed: null,
+      labelText: null,
+      theme: null,
+    };
 
     const syncAppearance = () => {
       const dot = dotRef.current;
@@ -33,6 +51,22 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       if (!dot || !ring || !badge) return;
 
       const theme = themeRef.current;
+      if (
+        prevState.visible === visible &&
+        prevState.hovered === hovered &&
+        prevState.pressed === pressed &&
+        prevState.labelText === labelText &&
+        prevState.theme === theme
+      ) {
+        return;
+      }
+
+      prevState.visible = visible;
+      prevState.hovered = hovered;
+      prevState.pressed = pressed;
+      prevState.labelText = labelText;
+      prevState.theme = theme;
+
       const accentColor =
         theme === 'accent' ? '#FFFFFF' : theme === 'dark' ? '#FF5B4D' : '#C92A1D';
       const ringBorder =
@@ -44,12 +78,12 @@ export default function CustomCursor({ activeTheme = 'light' }) {
 
       dot.style.opacity = visible ? '1' : '0';
       dot.style.backgroundColor = accentColor;
+      const dotScale = pressed ? 1.35 : 1;
+      dot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%) scale(${dotScale})`;
 
-      const size = hovered ? '38px' : '26px';
+      targetScale = pressed ? 0.9 : hovered ? 1.32 : 0.82;
       ring.style.opacity = visible ? '1' : '0';
-      ring.style.width = size;
-      ring.style.height = size;
-      ring.style.borderColor = hovered ? accentColor : ringBorder;
+      ring.style.borderColor = hovered || pressed ? accentColor : ringBorder;
 
       if (visible && labelText) {
         badge.textContent = labelText;
@@ -61,21 +95,37 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       }
     };
 
+    syncRef.current = syncAppearance;
+
     const tick = () => {
       ringX += (mouseX - ringX) * 0.22;
       ringY += (mouseY - ringY) * 0.22;
+      ringScale += (targetScale - ringScale) * 0.24;
 
       if (ringRef.current) {
-        ringRef.current.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
+        ringRef.current.style.transform = `translate3d(${ringX.toFixed(2)}px, ${ringY.toFixed(
+          2
+        )}px, 0) translate(-50%, -50%) scale(${ringScale.toFixed(3)})`;
       }
       if (badgeRef.current) {
-        badgeRef.current.style.transform = `translate3d(${ringX + 18}px, ${ringY + 18}px, 0)`;
+        badgeRef.current.style.transform = `translate3d(${(ringX + 18).toFixed(2)}px, ${(
+          ringY + 18
+        ).toFixed(2)}px, 0)`;
       }
 
-      if (Math.hypot(mouseX - ringX, mouseY - ringY) > 0.25) {
+      if (
+        Math.hypot(mouseX - ringX, mouseY - ringY) > 0.25 ||
+        Math.abs(targetScale - ringScale) > 0.005
+      ) {
         animId = requestAnimationFrame(tick);
       } else {
         animId = null;
+      }
+    };
+
+    const ensureLoop = () => {
+      if (!animId) {
+        animId = requestAnimationFrame(tick);
       }
     };
 
@@ -85,7 +135,8 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       visible = true;
 
       if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+        const dotScale = pressed ? 1.35 : 1;
+        dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%) scale(${dotScale})`;
       }
 
       const target = e.target;
@@ -97,23 +148,42 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       }
 
       syncAppearance();
+      ensureLoop();
+    };
 
-      if (!animId) {
-        animId = requestAnimationFrame(tick);
-      }
+    const onPointerDown = () => {
+      if (!visible) return;
+      pressed = true;
+      syncAppearance();
+      ensureLoop();
+    };
+
+    const onPointerUp = () => {
+      if (!pressed) return;
+      pressed = false;
+      syncAppearance();
+      ensureLoop();
     };
 
     const onMouseLeave = () => {
       visible = false;
+      pressed = false;
       syncAppearance();
     };
 
     window.addEventListener('mousemove', onMouseMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('blur', onMouseLeave);
     document.addEventListener('mouseleave', onMouseLeave);
 
     return () => {
+      syncRef.current = null;
       if (animId) cancelAnimationFrame(animId);
       window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('blur', onMouseLeave);
       document.removeEventListener('mouseleave', onMouseLeave);
     };
   }, []);
@@ -127,7 +197,7 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       />
       <div
         ref={ringRef}
-        className="custom-cursor w-7 h-7 rounded-full border opacity-0 transition-[width,height,border-color,opacity] duration-200 ease-out"
+        className="custom-cursor w-8 h-8 rounded-full border opacity-0 transition-[border-color,opacity] duration-200 ease-out"
         aria-hidden="true"
       />
       <span

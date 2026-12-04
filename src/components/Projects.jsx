@@ -19,7 +19,7 @@ const STATIC_PROJECT_META = [
     isIconFrame: true,
     techStack: ['Flutter', 'Dart', 'Android Studio', 'SQLite', 'Play Console'],
     githubUrl: 'https://github.com/rakaalpiansyah/rehat-app',
-    liveUrl: 'https://play.google.com',
+    liveUrl: 'https://play.google.com/store/apps/details?id=com.rakaalpiansyah.rehat_app&pcampaignid=web_share',
   },
   {
     id: 'meeting-ai',
@@ -59,11 +59,13 @@ const STATIC_PROJECT_META = [
     isIconFrame: false,
     techStack: ['Laravel 11', 'PHP', 'MySQL', 'KiriminAja API', 'Payment Gateway', 'Watzap API'],
     githubUrl: 'https://github.com/rakaalpiansyah',
-    liveUrl: '',
+    liveUrl: 'https://www.rumahwangiara.com',
   },
 ];
 
-function ProjectVisual({ project }) {
+function ProjectVisual({ project, imgRef }) {
+  if (!project) return null;
+
   if (project.isIconFrame) {
     return (
       <div className="w-full h-full bg-[#111524] relative flex items-center justify-center overflow-hidden">
@@ -90,6 +92,7 @@ function ProjectVisual({ project }) {
 
   return (
     <img
+      ref={imgRef}
       src={project.image}
       alt={project.title}
       loading="lazy"
@@ -104,14 +107,28 @@ export default function Projects({ scrollToY }) {
   const sectionRef = useRef(null);
   const stageRef = useRef(null);
   const cardRefs = useRef([]);
+  const cardTiltRefs = useRef([]);
+  const cardImgRefs = useRef([]);
   const progressBarRef = useRef(null);
   const underlineRef = useRef(null);
   const pinTriggerRef = useRef(null);
   const mobileTrackRef = useRef(null);
-  const closeDrawerRef = useRef(null);
+  const dialogRef = useRef(null);
+  const activeIndexRef = useRef(0);
+  const dragStateRef = useRef({
+    down: false,
+    moved: false,
+    startX: 0,
+    startProgress: 0,
+    lastTargetY: null,
+  });
+  const suppressClickRef = useRef(false);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [drawerIndex, setDrawerIndex] = useState(null);
+  const [renderedIdx, setRenderedIdx] = useState(0);
+
+  activeIndexRef.current = activeIndex;
 
   const projects = STATIC_PROJECT_META.map((meta, idx) => {
     const copy = t.projects.items[idx] || {};
@@ -121,7 +138,13 @@ export default function Projects({ scrollToY }) {
     };
   });
 
-  // 1. Desktop Pinned GSAP 3D Cylindrical Carousel
+  const openDrawer = (idx) => {
+    if (suppressClickRef.current) return;
+    setRenderedIdx(idx);
+    setDrawerIndex(idx);
+  };
+
+  // 1. Desktop Pinned GSAP 3D Cylindrical Carousel with inner image counter-parallax & velocity micro-skew
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
@@ -201,7 +224,10 @@ export default function Projects({ scrollToY }) {
     mm.add('(min-width: 1024px)', () => {
       const total = STATIC_PROJECT_META.length;
       const stepDeg = 32;
-      const radius = 640;
+      const radius = 740;
+      const skewTo = stageRef.current
+        ? gsap.quickTo(stageRef.current, 'skewX', { duration: 0.35, ease: 'power3.out' })
+        : null;
 
       const positionCards = (progress) => {
         const continuousIdx = progress * (total - 1);
@@ -222,17 +248,26 @@ export default function Projects({ scrollToY }) {
           const x = Math.sin(angleRad) * radius;
           const z = Math.cos(angleRad) * radius - radius;
           const rotateY = -angleDeg * 0.72;
-          const opacity = absOffset > 2.35 ? 0 : Math.max(0.28, 1 - absOffset * 0.36);
+          const opacity = absOffset > 2.35 ? 0 : Math.max(0.32, 1 - absOffset * 0.34);
           const scale = Math.max(0.78, 1 - absOffset * 0.1);
-          const blur = absOffset < 0.35 ? 0 : Math.min(3, absOffset * 1.35);
 
           card.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), -50%, ${z.toFixed(
             1
           )}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
           card.style.opacity = opacity.toFixed(2);
-          card.style.filter = blur > 0.1 ? `blur(${blur.toFixed(1)}px)` : 'none';
           card.style.zIndex = String(Math.round(50 - absOffset * 10));
           card.style.pointerEvents = absOffset < 1.3 ? 'auto' : 'none';
+
+          // Counter-parallax image glide inside cylindrical plates
+          const imgEl = cardImgRefs.current[idx];
+          if (imgEl) {
+            imgEl.style.transform = `translate3d(${(offset * -26).toFixed(1)}px, 0, 0) scale(1.12)`;
+          }
+
+          const inner = cardTiltRefs.current[idx];
+          if (inner && idx !== nearest && inner.style.transform) {
+            gsap.set(inner, { rotationX: 0, rotationY: 0 });
+          }
         });
       };
 
@@ -244,10 +279,16 @@ export default function Projects({ scrollToY }) {
         end: '+=240%',
         pin: true,
         scrub: 0.85,
-        anticipatePin: 1,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           positionCards(self.progress);
+          if (skewTo) {
+            const clampedSkew = Math.max(-1.6, Math.min(1.6, self.getVelocity() * -0.0012));
+            skewTo(clampedSkew);
+          }
+        },
+        onScrubComplete: () => {
+          if (skewTo) skewTo(0);
         },
       });
 
@@ -256,14 +297,20 @@ export default function Projects({ scrollToY }) {
       return () => {
         pinTriggerRef.current = null;
         st.kill();
+        if (stageRef.current) gsap.set(stageRef.current, { clearProps: 'transform' });
         cardRefs.current.forEach((card) => {
           if (card) {
             card.style.transform = '';
             card.style.opacity = '';
-            card.style.filter = '';
             card.style.zIndex = '';
             card.style.pointerEvents = '';
           }
+        });
+        cardImgRefs.current.forEach((imgEl) => {
+          if (imgEl) imgEl.style.transform = '';
+        });
+        cardTiltRefs.current.forEach((inner) => {
+          if (inner) gsap.set(inner, { clearProps: 'transform,transformPerspective' });
         });
       };
     });
@@ -274,24 +321,78 @@ export default function Projects({ scrollToY }) {
     };
   }, []);
 
-  // 2. Escape handler and scroll lock for Case Study Drawer
+  // 2. Native <dialog> Light-Dismiss Attribute + Safari Fallback + Window Blur Cleanup
   useEffect(() => {
-    if (drawerIndex === null) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    setTimeout(() => closeDrawerRef.current?.focus(), 60);
+    dialog.setAttribute('closedby', 'any');
 
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setDrawerIndex(null);
+    let removeFallback = null;
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      const onPointerDown = (e) => {
+        pressedOutside = outside(e);
+      };
+      const onPointerUp = (e) => {
+        if (pressedOutside && outside(e)) {
+          dialog.close();
+        }
+        pressedOutside = false;
+      };
+      dialog.addEventListener('pointerdown', onPointerDown);
+      dialog.addEventListener('pointerup', onPointerUp);
+      removeFallback = () => {
+        dialog.removeEventListener('pointerdown', onPointerDown);
+        dialog.removeEventListener('pointerup', onPointerUp);
+      };
+    }
+
+    const onWindowBlur = () => {
+      if (dragStateRef.current.down) {
+        dragStateRef.current.down = false;
+        dragStateRef.current.moved = false;
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('blur', onWindowBlur);
+
     return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onWindowBlur);
+      if (removeFallback) removeFallback();
     };
+  }, []);
+
+  // 3. Synchronize Native <dialog> Open/Close State + Inner Content Stagger
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (drawerIndex !== null) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.fromTo(
+          dialog.querySelectorAll('.drawer-stagger'),
+          { y: 14, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.4,
+            stagger: 0.045,
+            delay: 0.08,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          }
+        );
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
   }, [drawerIndex]);
 
   const jumpToProject = (targetIdx) => {
@@ -318,7 +419,99 @@ export default function Projects({ scrollToY }) {
     }
   };
 
+  // Horizontal drag-to-scrub on Desktop 3D Stage
+  const handleStagePointerDown = (e) => {
+    if (window.innerWidth < 1024 || !pinTriggerRef.current) return;
+    if (e.target.closest('button, a')) return;
+    const st = pinTriggerRef.current;
+    dragStateRef.current = {
+      down: true,
+      moved: false,
+      startX: e.clientX,
+      startProgress: st.progress || 0,
+      lastTargetY: null,
+    };
+  };
+
+  const handleStagePointerMove = (e) => {
+    const drag = dragStateRef.current;
+    if (!drag.down || window.innerWidth < 1024 || !pinTriggerRef.current) return;
+
+    const dx = e.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) >= 6) {
+      drag.moved = true;
+    }
+
+    if (drag.moved) {
+      const st = pinTriggerRef.current;
+      const deltaProgress = -dx / 560;
+      const nextProgress = Math.max(0, Math.min(1, drag.startProgress + deltaProgress));
+      const targetY = st.start + (st.end - st.start) * nextProgress;
+      drag.lastTargetY = targetY;
+      if (scrollToY) {
+        scrollToY(targetY);
+      } else {
+        window.scrollTo({ top: targetY, behavior: 'auto' });
+      }
+    }
+  };
+
+  const handleStagePointerEnd = () => {
+    const drag = dragStateRef.current;
+    if (!drag.down) return;
+    const wasDragged = drag.moved;
+    drag.down = false;
+    drag.moved = false;
+
+    if (wasDragged) {
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 90);
+    }
+  };
+
+  // Desktop center card pointer micro-tilt (±3.5deg)
+  const handleCardPointerMove = (idx, e) => {
+    if (
+      idx !== activeIndexRef.current ||
+      dragStateRef.current.down ||
+      window.innerWidth < 1024 ||
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const inner = cardTiltRefs.current[idx];
+    if (!inner) return;
+    const rect = inner.getBoundingClientRect();
+    const relX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+    const relY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+
+    gsap.to(inner, {
+      transformPerspective: 1000,
+      rotationX: Math.max(-3.5, Math.min(3.5, -relY * 3.5)),
+      rotationY: Math.max(-3.5, Math.min(3.5, relX * 3.5)),
+      duration: 0.3,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    });
+  };
+
+  const handleCardPointerLeave = (idx) => {
+    const inner = cardTiltRefs.current[idx];
+    if (!inner) return;
+    gsap.to(inner, {
+      rotationX: 0,
+      rotationY: 0,
+      duration: 0.45,
+      ease: 'power3.out',
+      overwrite: 'auto',
+    });
+  };
+
   const handleKeyNav = (e) => {
+    if (drawerIndex !== null) return;
     if (e.key === 'ArrowRight') {
       e.preventDefault();
       jumpToProject(Math.min(projects.length - 1, activeIndex + 1));
@@ -329,7 +522,7 @@ export default function Projects({ scrollToY }) {
   };
 
   const activeProject = projects[activeIndex] || projects[0];
-  const drawerProject = drawerIndex !== null ? projects[drawerIndex] : null;
+  const drawerProject = projects[renderedIdx] || projects[0];
 
   return (
     <>
@@ -338,16 +531,12 @@ export default function Projects({ scrollToY }) {
         ref={sectionRef}
         data-canvas-theme="dark"
         onKeyDown={handleKeyNav}
-        className="relative w-full lg:h-[100dvh] bg-[#080A12] text-[#F8F9FC] kx-grain pt-24 pb-14 lg:pt-24 lg:pb-8 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
+        className="relative isolate w-full lg:h-[100dvh] bg-[#080A12] text-[#F8F9FC] kx-grain pt-24 pb-14 lg:pt-24 lg:pb-8 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
       >
         <div className="max-w-[1440px] w-full mx-auto h-full flex flex-col justify-between gap-6">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div data-thread-anchor="projects-rail">
-              <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.12em] text-[#A3AAC2] mb-2">
-                <span className="text-[#FF5B4D] font-semibold">(03)</span>
-                <span>{t.projects.indexLabel}</span>
-              </div>
               <h2 className="kx-display text-[clamp(2.5rem,5.4vw,4.5rem)] leading-[0.86] text-[#F8F9FC]">
                 <span className="inline-block overflow-hidden pb-[0.04em] mr-2">
                   <span className="projects-line-inner inline-block">{t.projects.headingLine1}</span>
@@ -372,37 +561,36 @@ export default function Projects({ scrollToY }) {
               </svg>
             </div>
 
-            <div className="flex items-center gap-4">
-              <span className="font-mono text-xs uppercase tracking-[0.1em] text-[#A3AAC2] tabular-nums">
-                {t.projects.rangeLabel}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => jumpToProject(activeIndex - 1)}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => jumpToProject(activeIndex - 1)}
                   disabled={activeIndex === 0}
                   aria-label={t.projects.prevAria}
                   className="w-11 h-11 rounded-full border border-white/20 text-white hover:border-[#FF5B4D] hover:bg-[#FF5B4D] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition-colors"
                 >
                   <ArrowLeft weight="bold" className="w-4 h-4" aria-hidden="true" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => jumpToProject(activeIndex + 1)}
-                  disabled={activeIndex === projects.length - 1}
-                  aria-label={t.projects.nextAria}
-                  className="w-11 h-11 rounded-full border border-white/20 text-white hover:border-[#FF5B4D] hover:bg-[#FF5B4D] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition-colors"
-                >
-                  <ArrowRight weight="bold" className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => jumpToProject(activeIndex + 1)}
+                disabled={activeIndex === projects.length - 1}
+                aria-label={t.projects.nextAria}
+                className="w-11 h-11 rounded-full border border-white/20 text-white hover:border-[#FF5B4D] hover:bg-[#FF5B4D] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition-colors"
+              >
+                <ArrowRight weight="bold" className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
-          {/* Desktop 3D Cylindrical Carousel Stage */}
+          {/* Desktop 3D Cylindrical Carousel Stage (Wide Cinema Plates) */}
           <div
             ref={stageRef}
-            className="hidden lg:block relative flex-1 min-h-[340px] w-full my-2"
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={handleStagePointerEnd}
+            onPointerCancel={handleStagePointerEnd}
+            className="hidden lg:block relative flex-1 min-h-[340px] w-full my-2 touch-pan-y select-none"
             style={{ perspective: '1800px', transformStyle: 'preserve-3d' }}
           >
             {projects.map((proj, idx) => {
@@ -413,53 +601,98 @@ export default function Projects({ scrollToY }) {
                   ref={(el) => {
                     cardRefs.current[idx] = el;
                   }}
-                  onClick={() => (isCenter ? setDrawerIndex(idx) : jumpToProject(idx))}
-                  data-cursor={isCenter ? 'VIEW' : undefined}
-                  className={`absolute top-1/2 left-1/2 w-[430px] aspect-[16/10] rounded-2xl overflow-hidden bg-[#111524] border transition-colors duration-300 cursor-pointer select-none ${
-                    isCenter
-                      ? 'border-[#FF5B4D] shadow-[0_28px_70px_rgba(0,0,0,0.75)]'
-                      : 'border-white/15'
-                  }`}
+                  onClick={() => (isCenter ? openDrawer(idx) : jumpToProject(idx))}
+                  onPointerMove={(e) => handleCardPointerMove(idx, e)}
+                  onPointerLeave={() => handleCardPointerLeave(idx)}
+                  onPointerCancel={() => handleCardPointerLeave(idx)}
+                  data-cursor={isCenter ? 'VIEW' : 'DRAG'}
+                  className="absolute top-1/2 left-1/2 w-[490px] xl:w-[540px] aspect-[16/10] cursor-pointer select-none"
                 >
-                  <ProjectVisual project={proj} />
+                  <div
+                    ref={(el) => {
+                      cardTiltRefs.current[idx] = el;
+                    }}
+                    className={`relative w-full h-full rounded-2xl overflow-hidden bg-[#111524] border transition-colors duration-300 ${
+                      isCenter
+                        ? 'border-[#FF5B4D] shadow-[0_28px_70px_rgba(0,0,0,0.75)]'
+                        : 'border-white/15'
+                    }`}
+                  >
+                    <ProjectVisual
+                      project={proj}
+                      imgRef={
+                        !proj.isIconFrame
+                          ? (el) => {
+                              cardImgRefs.current[idx] = el;
+                            }
+                          : undefined
+                      }
+                    />
 
-                  {/* Readability scrim */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#080A12] via-[#080A12]/35 to-[#080A12]/55 pointer-events-none" />
+                    {/* Readability & depth scrim */}
+                    <div
+                      className={`absolute inset-0 pointer-events-none transition-colors duration-300 ${
+                        isCenter
+                          ? 'bg-gradient-to-t from-[#080A12] via-[#080A12]/35 to-[#080A12]/55'
+                          : 'bg-gradient-to-t from-[#080A12] via-[#080A12]/65 to-[#080A12]/70'
+                      }`}
+                    />
 
-                  {/* Top Metadata Bar */}
-                  <div className="absolute top-3.5 inset-x-4 flex items-center justify-between font-mono text-[11px] text-white/90">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#FF5B4D]" aria-hidden="true" />
-                      <span>{t.projects.camLabel} 0{idx + 1}</span>
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-[#080A12]/80 border border-white/15">
-                      {proj.shortTitle}
-                    </span>
-                  </div>
-
-                  {/* Bottom Title + Inspect Action */}
-                  <div className="absolute bottom-4 inset-x-4 flex items-end justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#FF5B4D] mb-0.5 truncate">
-                        {proj.category}
-                      </p>
-                      <h3 className="kx-display text-2xl xl:text-3xl text-white leading-none truncate">
-                        {proj.title.replace(/"/g, '')}
-                      </h3>
+                    {/* Top Metadata Bar */}
+                    <div className="absolute top-3.5 inset-x-4 flex items-center justify-between font-mono text-[11px] text-white/90">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#FF5B4D]" aria-hidden="true" />
+                        <span>
+                          {t.projects.camLabel} 0{idx + 1}
+                        </span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-[#080A12]/80 border border-white/15">
+                        {proj.shortTitle}
+                      </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDrawerIndex(idx);
-                      }}
-                      aria-label={`${t.projects.inspectBtn}: ${proj.shortTitle}`}
-                      className="min-h-[40px] px-3.5 rounded-full bg-white text-[#080A12] hover:bg-[#FF5B4D] hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] shrink-0 transition-colors"
-                    >
-                      <span>{t.projects.inspectBtn}</span>
-                      <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+                    {/* Bottom Title + Inspect Action */}
+                    <div className="absolute bottom-4 inset-x-4 flex items-end justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#FF5B4D] mb-0.5 truncate">
+                          {proj.category}
+                        </p>
+                        <h3 className="kx-display text-2xl xl:text-3xl text-white leading-none truncate">
+                          {proj.title.replace(/"/g, '')}
+                        </h3>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={proj.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`GitHub ${proj.shortTitle} - Raka Alpiansyah`}
+                          title={`GitHub: ${proj.shortTitle}`}
+                          className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-full border border-white/25 bg-[#080A12]/80 text-white hover:border-[#FF5B4D] hover:bg-[#FF5B4D] hover:text-[#080A12] inline-flex items-center justify-center shrink-0 transition-[background-color,color,border-color,opacity] ${
+                            isCenter ? 'opacity-100' : 'opacity-45 pointer-events-none'
+                          }`}
+                        >
+                          <GithubLogo weight="bold" className="w-4 h-4" aria-hidden="true" />
+                        </a>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDrawer(idx);
+                          }}
+                          aria-label={`${t.projects.inspectBtn}: ${proj.shortTitle}`}
+                          className={`min-h-[44px] px-3.5 rounded-full bg-white text-[#080A12] hover:bg-[#FF5B4D] hover:text-white inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] shrink-0 transition-[background-color,color,opacity] ${
+                            isCenter ? 'opacity-100' : 'opacity-45 pointer-events-none'
+                          }`}
+                        >
+                          <span>{t.projects.inspectBtn}</span>
+                          <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </article>
               );
@@ -471,7 +704,7 @@ export default function Projects({ scrollToY }) {
             ref={mobileTrackRef}
             onScroll={(e) => {
               const el = e.currentTarget;
-              const childWidth = el.firstElementChild?.clientWidth || 320;
+              const childWidth = (el.firstElementChild?.clientWidth || 320) + 16;
               const idx = Math.round(el.scrollLeft / childWidth);
               setActiveIndex(Math.max(0, Math.min(projects.length - 1, idx)));
             }}
@@ -480,7 +713,7 @@ export default function Projects({ scrollToY }) {
             {projects.map((proj, idx) => (
               <article
                 key={proj.id}
-                onClick={() => setDrawerIndex(idx)}
+                onClick={() => openDrawer(idx)}
                 className="projects-mobile-card snap-center shrink-0 w-[86vw] sm:w-[420px] rounded-2xl overflow-hidden bg-[#111524] border border-white/15 flex flex-col cursor-pointer"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden">
@@ -500,23 +733,37 @@ export default function Projects({ scrollToY }) {
                     </h3>
                     <p className="text-xs text-[#A3AAC2] line-clamp-2">{proj.subtitle}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDrawerIndex(idx);
-                    }}
-                    className="min-h-[44px] w-full rounded-xl bg-white text-[#080A12] hover:bg-[#FF5B4D] hover:text-white inline-flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] transition-colors"
-                  >
-                    <span>{t.projects.inspectBtn}</span>
-                    <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={proj.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`GitHub ${proj.shortTitle} - Raka Alpiansyah`}
+                      title={`GitHub: ${proj.shortTitle}`}
+                      className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl border border-white/25 bg-[#080A12]/80 text-white hover:border-[#FF5B4D] hover:bg-[#FF5B4D] hover:text-[#080A12] inline-flex items-center justify-center shrink-0 transition-colors"
+                    >
+                      <GithubLogo weight="bold" className="w-4 h-4" aria-hidden="true" />
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDrawer(idx);
+                      }}
+                      className="min-h-[44px] flex-1 rounded-xl bg-white text-[#080A12] hover:bg-[#FF5B4D] hover:text-white inline-flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] transition-colors"
+                    >
+                      <span>{t.projects.inspectBtn}</span>
+                      <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
           </div>
 
-          {/* Bottom HUD + Direct Jump Controls */}
+          {/* Bottom HUD + Direct Jump Controls (44px min tap targets) */}
           <div className="projects-hud pt-3 border-t border-white/12 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-baseline gap-4 min-w-0">
@@ -541,7 +788,7 @@ export default function Projects({ scrollToY }) {
                     onClick={() => jumpToProject(idx)}
                     aria-label={`${p.shortTitle} (0${idx + 1})`}
                     aria-current={idx === activeIndex ? 'true' : undefined}
-                    className={`min-h-[40px] min-w-[40px] px-2.5 rounded-full font-mono text-xs transition-colors ${
+                    className={`min-h-[44px] min-w-[44px] px-3 rounded-full font-mono text-xs transition-colors ${
                       idx === activeIndex
                         ? 'bg-[#FF5B4D] text-[#080A12] font-bold'
                         : 'bg-[#111524] text-[#A3AAC2] border border-white/10 hover:text-white hover:border-white/30'
@@ -562,120 +809,117 @@ export default function Projects({ scrollToY }) {
                 }}
               />
             </div>
-
-            <div className="hidden sm:flex items-center justify-between text-xs font-mono text-[#A3AAC2]">
-              <span className="uppercase tracking-[0.08em]">{t.projects.footerStatement}</span>
-              <span>{t.projects.footerNote}</span>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Case Study Drawer Dialog */}
-      {drawerProject && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={drawerProject.title.replace(/"/g, '')}
-          onClick={() => setDrawerIndex(null)}
-          className="fixed inset-0 z-[85] bg-black/80 flex items-center justify-end p-0 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl h-full sm:h-auto sm:max-h-[92dvh] bg-[#080A12] text-[#F8F9FC] border-l sm:border border-white/15 sm:rounded-2xl overflow-y-auto p-5 sm:p-8 space-y-6"
-          >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/12">
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FF5B4D] mb-1">
-                  {drawerProject.category}
-                </p>
-                <h3 className="kx-display text-3xl sm:text-4xl text-white leading-none">
-                  {drawerProject.title.replace(/"/g, '')}
-                </h3>
-              </div>
-
-              <button
-                ref={closeDrawerRef}
-                type="button"
-                onClick={() => setDrawerIndex(null)}
-                aria-label={t.projects.closeDrawer}
-                className="min-w-[44px] min-h-[44px] rounded-full border border-white/25 text-white hover:bg-[#FF5B4D] hover:border-[#FF5B4D] flex items-center justify-center shrink-0 transition-colors"
-              >
-                <X weight="bold" className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#111524] border border-white/12">
-              <ProjectVisual project={drawerProject} />
-            </div>
-
-            <div className="space-y-2">
-              <p className="font-mono text-xs text-[#A3AAC2]">{drawerProject.routeBadge}</p>
-              <p className="text-base font-medium text-white">{drawerProject.subtitle}</p>
-              <p className="text-sm text-[#A3AAC2] leading-relaxed">{drawerProject.description}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-[#111524] border border-white/10">
-                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5B4D] mb-1.5">
-                  {t.projects.challengeLabel}
-                </p>
-                <p className="text-xs sm:text-sm text-[#F8F9FC] leading-relaxed">
-                  {drawerProject.challenge}
-                </p>
-              </div>
-              <div className="p-4 rounded-xl bg-[#111524] border border-white/10">
-                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5B4D] mb-1.5">
-                  {t.projects.solutionLabel}
-                </p>
-                <p className="text-xs sm:text-sm text-[#F8F9FC] leading-relaxed">
-                  {drawerProject.solution}
-                </p>
-              </div>
-            </div>
-
+      {/* Native <dialog> Case Study Drawer (automatic Esc, top-layer, backdrop & focus return) */}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="case-study-drawer-title"
+        onClose={() => {
+          if (dialogRef.current) {
+            dialogRef.current.returnValue = '';
+          }
+          setDrawerIndex(null);
+        }}
+        className="kx-drawer-dialog w-full sm:w-[min(100vw-2rem,42rem)] h-[100dvh] sm:h-[calc(100dvh-2rem)] sm:my-4 sm:mr-4 rounded-none sm:rounded-2xl overflow-y-auto bg-[#080A12] text-[#F8F9FC] border-l sm:border border-white/15 shadow-2xl"
+      >
+        <div className="w-full p-5 sm:p-8 space-y-6">
+          <div className="drawer-stagger flex items-start justify-between gap-4 pb-4 border-b border-white/12">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#A3AAC2] mb-2.5">
-                {t.projects.stackLabel}
+              <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FF5B4D] mb-1">
+                {drawerProject.category}
               </p>
-              <div className="flex flex-wrap gap-2">
-                {drawerProject.techStack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="px-3 py-1 rounded-full text-xs font-mono bg-[#111524] border border-white/15 text-[#F8F9FC]"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
+              <h3
+                id="case-study-drawer-title"
+                className="kx-display text-3xl sm:text-4xl text-white leading-none"
+              >
+                {drawerProject.title.replace(/"/g, '')}
+              </h3>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/12">
-              {drawerProject.liveUrl && (
-                <a
-                  href={drawerProject.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#FF5B4D] text-[#080A12] font-semibold text-xs uppercase tracking-[0.06em] hover:bg-white inline-flex items-center gap-2 transition-colors"
-                >
-                  <span>{drawerProject.liveLabel || t.projects.liveDemoDefault}</span>
-                  <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
-                </a>
-              )}
+            <button
+              type="button"
+              autoFocus
+              onClick={() => dialogRef.current?.close()}
+              aria-label={t.projects.closeDrawer}
+              className="min-w-[44px] min-h-[44px] rounded-full border border-white/25 text-white hover:bg-[#FF5B4D] hover:border-[#FF5B4D] flex items-center justify-center shrink-0 transition-colors"
+            >
+              <X weight="bold" className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
 
-              <a
-                href={drawerProject.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] px-5 py-2.5 rounded-full border border-white/25 text-white hover:border-[#FF5B4D] hover:text-[#FF5B4D] font-semibold text-xs uppercase tracking-[0.06em] inline-flex items-center gap-2 transition-colors"
-              >
-                <GithubLogo weight="bold" className="w-4 h-4" aria-hidden="true" />
-                <span>{t.projects.sourceCode}</span>
-              </a>
+          <div className="drawer-stagger aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#111524] border border-white/12">
+            <ProjectVisual project={drawerProject} />
+          </div>
+
+          <div className="drawer-stagger space-y-2">
+            <p className="font-mono text-xs text-[#A3AAC2]">{drawerProject.routeBadge}</p>
+            <p className="text-base font-medium text-white">{drawerProject.subtitle}</p>
+            <p className="text-sm text-[#A3AAC2] leading-relaxed">{drawerProject.description}</p>
+          </div>
+
+          <div className="drawer-stagger grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl bg-[#111524] border border-white/10">
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5B4D] mb-1.5">
+                {t.projects.challengeLabel}
+              </p>
+              <p className="text-xs sm:text-sm text-[#F8F9FC] leading-relaxed">
+                {drawerProject.challenge}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-[#111524] border border-white/10">
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5B4D] mb-1.5">
+                {t.projects.solutionLabel}
+              </p>
+              <p className="text-xs sm:text-sm text-[#F8F9FC] leading-relaxed">
+                {drawerProject.solution}
+              </p>
             </div>
           </div>
+
+          <div className="drawer-stagger">
+            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#A3AAC2] mb-2.5">
+              {t.projects.stackLabel}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {drawerProject.techStack.map((tech) => (
+                <span
+                  key={tech}
+                  className="px-3 py-1 rounded-full text-xs font-mono bg-[#111524] border border-white/15 text-[#F8F9FC]"
+                >
+                  {tech}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="drawer-stagger flex flex-wrap items-center gap-3 pt-4 border-t border-white/12">
+            {drawerProject.liveUrl && (
+              <a
+                href={drawerProject.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#FF5B4D] text-[#080A12] font-semibold text-xs uppercase tracking-[0.06em] hover:bg-white inline-flex items-center gap-2 transition-colors"
+              >
+                <span>{drawerProject.liveLabel || t.projects.liveDemoDefault}</span>
+                <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
+              </a>
+            )}
+
+            <a
+              href={drawerProject.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] px-5 py-2.5 rounded-full border border-white/25 text-white hover:border-[#FF5B4D] hover:text-[#FF5B4D] font-semibold text-xs uppercase tracking-[0.06em] inline-flex items-center gap-2 transition-colors"
+            >
+              <GithubLogo weight="bold" className="w-4 h-4" aria-hidden="true" />
+              <span>{t.projects.sourceCode}</span>
+            </a>
+          </div>
         </div>
-      )}
+      </dialog>
     </>
   );
 }

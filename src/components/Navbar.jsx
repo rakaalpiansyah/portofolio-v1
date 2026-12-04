@@ -125,7 +125,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
 
   const navItems = [
     { href: '#about', label: t.nav.about },
-    { href: '#projects', label: t.nav.projects, suffix: t.nav.workCount },
+    { href: '#projects', label: t.nav.projects },
     { href: '#capabilities', label: t.nav.capabilities },
     { href: '#process', label: t.nav.process },
     { href: '#experience', label: t.nav.experience },
@@ -191,7 +191,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
   return (
     <>
       <header
-        className={`fixed top-0 inset-x-0 z-50 h-16 md:h-[72px] transition-colors duration-300 ${themeClasses.bar}`}
+        className={`fixed top-0 inset-x-0 z-50 h-16 md:h-[72px] transition-colors duration-200 ${themeClasses.bar}`}
       >
         <nav
           aria-label="Main Navigation"
@@ -202,7 +202,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
             <a
               href="#hero"
               onClick={(e) => handleLinkClick(e, '#hero')}
-              className="kx-display text-2xl sm:text-3xl tracking-tight leading-none flex items-baseline gap-0.5 py-2"
+              className="kx-display text-2xl sm:text-3xl tracking-tight leading-none flex items-baseline gap-0.5 py-2 transition-colors duration-200"
             >
               <span>RAKA</span>
               <span className={activeTheme === 'accent' ? 'text-[#FFD8D2]' : activeTheme === 'dark' ? 'text-[#FF5B4D]' : 'text-[#C92A1D]'}>
@@ -228,7 +228,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
           {/* Right: Language Switch + Menu Trigger */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <div
-              className={`inline-flex items-center p-1 rounded-full border text-[11px] font-mono ${themeClasses.pillWrap}`}
+              className={`inline-flex items-center p-1 rounded-full border text-[11px] font-mono transition-colors duration-200 ${themeClasses.pillWrap}`}
               role="group"
               aria-label="Language switch"
             >
@@ -236,7 +236,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
                 type="button"
                 onClick={() => setLang('id')}
                 aria-pressed={lang === 'id'}
-                className={`min-w-[34px] min-h-[32px] px-2.5 rounded-full font-semibold transition-colors ${
+                className={`min-w-[34px] min-h-[32px] px-2.5 rounded-full font-semibold transition-colors duration-200 ${
                   lang === 'id' ? themeClasses.langActive : themeClasses.langIdle
                 }`}
               >
@@ -246,7 +246,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
                 type="button"
                 onClick={() => setLang('en')}
                 aria-pressed={lang === 'en'}
-                className={`min-w-[34px] min-h-[32px] px-2.5 rounded-full font-semibold transition-colors ${
+                className={`min-w-[34px] min-h-[32px] px-2.5 rounded-full font-semibold transition-colors duration-200 ${
                   lang === 'en' ? themeClasses.langActive : themeClasses.langIdle
                 }`}
               >
@@ -260,7 +260,7 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
               onClick={() => setMenuOpen(true)}
               aria-label={t.nav.menuAria}
               aria-expanded={menuOpen}
-              className={`min-h-[44px] px-3.5 sm:px-4 rounded-full border inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.08em] transition-colors active:scale-[0.98] ${themeClasses.menuBtn}`}
+              className={`min-h-[44px] px-3.5 sm:px-4 rounded-full border inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.08em] transition-colors duration-200 active:scale-[0.98] ${themeClasses.menuBtn}`}
             >
               <span className="flex flex-col items-end gap-[3.5px] w-4" aria-hidden="true">
                 <span className="w-full h-[1.5px] bg-current" />
@@ -360,15 +360,29 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
                     </p>
                     <div className="flex flex-wrap gap-2.5">
                       {[
-                        { name: 'GitHub', href: 'https://github.com/rakaalpiansyah' },
-                        { name: 'LinkedIn', href: 'https://www.linkedin.com/in/rakaalpiansyah' },
-                        { name: 'Instagram', href: 'https://www.instagram.com/vcols_/' },
+                        {
+                          name: 'GitHub',
+                          ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
+                          href: 'https://github.com/rakaalpiansyah',
+                        },
+                        {
+                          name: 'LinkedIn',
+                          ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
+                          href: 'https://www.linkedin.com/in/rakaalpiansyah',
+                        },
+                        {
+                          name: 'Instagram',
+                          ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
+                          href: 'https://www.instagram.com/vcols_/',
+                        },
                       ].map((soc) => (
                         <a
                           key={soc.name}
                           href={soc.href}
                           target="_blank"
-                          rel="noopener noreferrer"
+                          rel="me noopener noreferrer"
+                          aria-label={soc.ariaLabel}
+                          title={soc.ariaLabel}
                           className="min-h-[44px] px-4 rounded-full border border-white/35 text-white hover:bg-white hover:text-[#C92A1D] inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] transition-colors"
                         >
                           <span>{soc.name}</span>

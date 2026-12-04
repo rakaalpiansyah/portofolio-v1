@@ -131,7 +131,6 @@ html.lenis body {
     display: flex;
     flex-direction: column;
     transition: transform 0.36s var(--kx-ease-roll);
-    will-change: transform;
   }
 
   .kx-roll-link:hover .kx-roll-track,
@@ -142,14 +141,12 @@ html.lenis body {
   .kx-marquee-track {
     display: flex;
     width: max-content;
-    will-change: transform;
     animation: kx-marquee-scroll 34s linear infinite;
   }
 
   .kx-marquee-track-reverse {
     display: flex;
     width: max-content;
-    will-change: transform;
     animation: kx-marquee-scroll-rev 38s linear infinite;
   }
 
@@ -170,6 +167,30 @@ html.lenis body {
     animation: kx-rec 1.1s steps(2, jump-none) infinite;
   }
 
+  .kx-arc-signal {
+    stroke-dasharray: 12 20;
+    animation: kx-arc-flow 1.4s linear infinite;
+  }
+
+  .kx-accordion-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 0.36s var(--kx-ease-editorial),
+      opacity 0.28s ease;
+  }
+
+  .kx-accordion-panel[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .kx-accordion-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
   .kx-wordmark-outline {
     -webkit-text-stroke: 1px rgba(255, 255, 255, 0.6);
     color: transparent;
@@ -181,6 +202,63 @@ html.lenis body {
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+  }
+}
+
+dialog.kx-drawer-dialog {
+  margin: 0 0 0 auto;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background-color: #080a12;
+  color: #f8f9fc;
+  opacity: 0;
+  translate: 40px 0;
+  transition:
+    opacity 0.28s var(--kx-ease-editorial),
+    translate 0.34s var(--kx-ease-editorial),
+    display 0.34s,
+    overlay 0.34s;
+  transition-behavior: allow-discrete;
+}
+
+dialog.kx-drawer-dialog[open] {
+  display: flex;
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  dialog.kx-drawer-dialog[open] {
+    opacity: 0;
+    translate: 40px 0;
+  }
+}
+
+dialog.kx-drawer-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.kx-drawer-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(8, 10, 18, 0.8);
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--kx-ease-editorial),
+    display 0.3s,
+    overlay 0.3s;
+  transition-behavior: allow-discrete;
+}
+
+dialog.kx-drawer-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.kx-drawer-dialog[open]::backdrop {
+    opacity: 0;
   }
 }
 
@@ -235,6 +313,12 @@ html.lenis body {
   }
 }
 
+@keyframes kx-arc-flow {
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kx-roll-track {
     transition: none;
@@ -246,7 +330,23 @@ html.lenis body {
   .kx-marquee-track,
   .kx-marquee-track-reverse,
   .kx-spin-slow,
-  .kx-rec-blink {
+  .kx-rec-blink,
+  .kx-arc-signal {
     animation: none !important;
+  }
+  .kx-accordion-panel {
+    transition-duration: 0.1s;
+  }
+  dialog.kx-drawer-dialog {
+    translate: none;
+    transition-duration: 0.12s;
+  }
+  @starting-style {
+    dialog.kx-drawer-dialog[open] {
+      translate: none;
+    }
+  }
+  dialog.kx-drawer-dialog::backdrop {
+    transition-duration: 0.12s;
   }
 }

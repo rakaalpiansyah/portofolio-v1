@@ -131,16 +131,22 @@ Surfaces rely primarily on canvas tonal contrast and crisp `1px` hairline border
 - **Primary (Dark/Accent):** `#FF5B4D` or `#FFFFFF` high-contrast fill or `1px` border inversion on hover.
 
 ### Navigation
-- Single-line desktop header (`64px`–`72px` height) switching surface/ink colors per active section (`light`, `mist`, `dark`, `accent`) via ScrollTrigger boundary tracking.
+- Single-line desktop header (`64px` to `72px` height) switching surface/ink colors per active section (`light`, `mist`, `dark`, `accent`) via ScrollTrigger boundary tracking.
 - Rolling vertical dual-span text links (`.kx-roll-link`) and full-screen `#C92A1D` menu overlay closable with `Escape`.
 
 ### Inputs / Fields
 - Visible uppercase field labels stacked above `44px`-tall `#080A12` inputs with `#6B728E` borders (`3.82:1` boundary contrast against `#111524`), `#9BA3BC` placeholders (`7.23:1`), and `#FF5B4D` focus states.
 
 ### Signature Motion Components
-- **KineticThread:** Document-spanning dual-clipped Bezier SVG path (`#C92A1D` on light/mist, `#FFFFFF` on dark/accent) scrubbed via ScrollTrigger on desktop; clean edge progress bar on mobile (`< 768px`).
-- **3D Cylindrical Carousel (`Projects`):** Pinned GSAP ScrollTrigger rotating 6 project plates in `perspective(1800px)` with horizontal mobile fallback and `Escape`-closable Case Study Drawer.
-- **Split-Expand 3D Viewfinder (`EngineeringManifesto`):** Pinned symmetric clip-path reveal framing the lazy-loaded Three.js `</>` sculpture & chains with scanlines and SMPTE readout.
+- **Hero Opposing Split:** Masked typography reveal on load paired with ScrollTrigger-scrubbed opposing horizontal drifts, center media pill dissolve crossfade, and pointer magnetic pull.
+- **Scrubbed Bio Illumination (`About`):** Continuous scroll-scrubbed word-by-word opacity sweep, portrait lens aperture reveal with depth parallax, credential count-up, and pointer-tilted ID card.
+- **KineticThread:** Document-spanning dual-clipped Bezier SVG path (`#C92A1D` on light/mist, `#FFFFFF` on dark/accent) scrubbed via ScrollTrigger with velocity-reactive halo tip on desktop; clean edge progress bar on mobile (`< 768px`).
+- **CustomCursor:** Fixed-dimension GPU transform-scaled cursor ring (`0.82` idle, `1.32` hover, `0.9` click compression) with zero layout thrash and dirty-checked theme color synchronization.
+- **3D Cylindrical Carousel (`Projects`):** Pinned GSAP ScrollTrigger rotating wide 6 project plates (`490px` to `540px`) in `perspective(1800px)` with inner-frame counter-parallax, scroll-velocity skew, pointer micro-tilt, drag-to-scrub, horizontal mobile fallback, and native top-layer `<dialog>` Case Study Drawer with `@starting-style` transitions and automatic focus restoration.
+- **Interactive Orbital Capabilities (`Capabilities`):** Arc-hugging radial ScrollTrigger node entries paired with twin SVG elliptical arcs, flowing signal strokes, non-selected dimming, and a borderless typographic stack readout on hover/select.
+- **Monolithic Tensor Core (`EngineeringManifesto`):** Pinned symmetric clip-path reveal framing the lazy-loaded Three.js PBR hardware sculpture (`RoomEnvironment` softbox IBL, 7 stepped `RoundedBoxGeometry` wafer slabs in anodized obsidian and brushed titanium, precision edge inlays, a refractive ruby optical glass prism housing a titanium compute die, and counter-precessing calibration arcs) with scroll-scrubbed exploded vertical layering, 360-degree inertial drag, weighted pointer tracking, and hold-to-compress physics.
+- **Continuous Process Curtain Wipes (`Process`):** Sticky 4:5 dark viewfinder monitor driven continuously by ScrollTrigger vertical clip-path wipes and inner scale sweeps tied to each phase card alongside a scrubbed Vermilion progress spine.
+- **Velocity Stack Ticker (`Experience` & `Footer`):** Opposing ScrollTrigger-scrubbed marquee drift with damped scroll-velocity skew (`skewX`) and depth-scaled clipped `RAKA` footer wordmark.
 
 ## Do's and Don'ts
 

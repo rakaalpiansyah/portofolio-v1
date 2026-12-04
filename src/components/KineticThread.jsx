@@ -237,6 +237,18 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
 
     setDrawn(initialRatio);
 
+    const haloProxy = { level: 0 };
+    const applyHalo = () => {
+      const rVal = (9 + haloProxy.level * 6).toFixed(2);
+      const opVal = (0.35 + haloProxy.level * 0.5).toFixed(2);
+      [tipRingVermilionRef.current, tipRingWhiteRef.current].forEach((ring) => {
+        if (ring) {
+          ring.setAttribute('r', rVal);
+          ring.setAttribute('opacity', opVal);
+        }
+      });
+    };
+
     const st = ScrollTrigger.create({
       trigger: wrapper,
       start: 'top top',
@@ -244,10 +256,27 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       scrub: 0.45,
       onUpdate: (self) => {
         setDrawn(self.progress);
+        const velLevel = Math.min(1, Math.abs(self.getVelocity()) / 2400);
+        gsap.to(haloProxy, {
+          level: velLevel,
+          duration: 0.16,
+          overwrite: 'auto',
+          onUpdate: applyHalo,
+        });
+      },
+      onScrubComplete: () => {
+        gsap.to(haloProxy, {
+          level: 0,
+          duration: 0.45,
+          ease: 'power2.out',
+          overwrite: 'auto',
+          onUpdate: applyHalo,
+        });
       },
     });
 
     return () => {
+      gsap.killTweensOf(haloProxy);
       st.kill();
     };
   }, [geometry.pathData, wrapperRef]);

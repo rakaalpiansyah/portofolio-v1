@@ -82,10 +82,11 @@ function PortfolioShell() {
     const themeSections = Array.from(wrapper.querySelectorAll('[data-canvas-theme]'));
     const triggers = themeSections.map((sec) => {
       const theme = sec.getAttribute('data-canvas-theme') || 'light';
+      const triggerEl = sec.closest('.pin-spacer') || sec;
       return ScrollTrigger.create({
-        trigger: sec,
-        start: 'top 64px',
-        end: 'bottom 64px',
+        trigger: triggerEl,
+        start: 'top 72px',
+        end: 'bottom 72px',
         onEnter: () => setActiveTheme(theme),
         onEnterBack: () => setActiveTheme(theme),
       });
@@ -110,10 +111,13 @@ function PortfolioShell() {
       typeof selectorOrEl === 'string' ? document.querySelector(selectorOrEl) : selectorOrEl;
     if (!target) return;
 
+    const host = target.closest('.pin-spacer') || target;
+    const targetY = Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY));
+
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(target, { offset: 0, duration: 1.1 });
+      lenisRef.current.scrollTo(targetY, { duration: 1.05 });
     } else {
-      target.scrollIntoView({ behavior: 'smooth' });
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
     }
   };
 

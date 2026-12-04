@@ -38,30 +38,45 @@ function AnimatedWords({ text, className = '' }) {
 export default function Hero({ onNavigate }) {
   const heroRef = useRef(null);
   const pillRef = useRef(null);
+  const primaryCtaRef = useRef(null);
+  const isHeroVisibleRef = useRef(true);
+  const isPillPausedRef = useRef(false);
+  const magneticResetRef = useRef(null);
+  const magneticMoveRef = useRef(null);
+
   const { t } = useLanguage();
   const [plateIdx, setPlateIdx] = useState(0);
-  const [frameTick, setFrameTick] = useState(0);
 
   const { displayText: scrambledRole, ref: roleRef } = useScrambleText(t.hero.roleScramble, {
     triggerOnView: false,
     duration: 850,
   });
 
+  // Cycle the kinetic pill reel plates only when Hero is visible and the pill is not hovered/focused
   useEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl) return;
+
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
 
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isHeroVisibleRef.current = entries[0].isIntersecting;
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(heroEl);
+
     const plateTimer = setInterval(() => {
-      setPlateIdx((prev) => (prev + 1) % HERO_REEL_PLATES.length);
+      if (isHeroVisibleRef.current && !isPillPausedRef.current) {
+        setPlateIdx((prev) => (prev + 1) % HERO_REEL_PLATES.length);
+      }
     }, 2400);
 
-    const frameTimer = setInterval(() => {
-      setFrameTick((prev) => (prev + 1) % 2400);
-    }, 100);
-
     return () => {
+      observer.disconnect();
       clearInterval(plateTimer);
-      clearInterval(frameTimer);
     };
   }, []);
 
@@ -133,32 +148,53 @@ export default function Hero({ onNavigate }) {
 
     const mm = gsap.matchMedia();
     mm.add('(min-width: 768px)', () => {
-      gsap.to('.hero-scroll-stage', {
-        y: -52,
-        scale: 0.975,
-        ease: 'none',
+      const exitTl = gsap.timeline({
         scrollTrigger: {
           trigger: heroRef.current,
           start: 'top top',
           end: 'bottom top',
-          scrub: 0.6,
+          scrub: 0.7,
         },
       });
+
+      exitTl
+        .to('.hero-split-left', { xPercent: -5, ease: 'none' }, 0)
+        .to('.hero-split-right', { xPercent: 5, ease: 'none' }, 0)
+        .to('.hero-pill-scroll-scale', { scale: 1.08, ease: 'none' }, 0)
+        .to('.hero-bottom-bar', { y: -28, opacity: 0.25, ease: 'none' }, 0);
     });
 
+    if (
+      primaryCtaRef.current &&
+      window.matchMedia('(pointer: fine)').matches &&
+      window.innerWidth >= 768
+    ) {
+      const btn = primaryCtaRef.current;
+      const xTo = gsap.quickTo(btn, 'x', { duration: 0.35, ease: 'power3.out' });
+      const yTo = gsap.quickTo(btn, 'y', { duration: 0.35, ease: 'power3.out' });
+
+      magneticMoveRef.current = (e) => {
+        const rect = btn.getBoundingClientRect();
+        const relX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+        const relY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+        xTo(Math.max(-8, Math.min(8, relX * 8)));
+        yTo(Math.max(-8, Math.min(8, relY * 8)));
+      };
+
+      magneticResetRef.current = () => {
+        xTo(0);
+        yTo(0);
+      };
+    }
+
     return () => {
+      magneticMoveRef.current = null;
+      magneticResetRef.current = null;
       if (pillRef.current) pillRef.current.style.clipPath = '';
       ctx.revert();
       mm.revert();
     };
   }, []);
-
-  const formatTimecode = (tick) => {
-    const mins = String(Math.floor(tick / 600)).padStart(2, '0');
-    const secs = String(Math.floor((tick % 600) / 10)).padStart(2, '0');
-    const frames = String((tick % 10) * 2 + 12).padStart(2, '0');
-    return `00:${mins}:${secs}:${frames}`;
-  };
 
   const handleNav = (e, target) => {
     e.preventDefault();
@@ -174,9 +210,9 @@ export default function Hero({ onNavigate }) {
       id="hero"
       ref={heroRef}
       data-canvas-theme="light"
-      className="relative min-h-[100dvh] w-full bg-white text-[#0B0E1A] pt-20 md:pt-24 pb-8 md:pb-10 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
+      className="relative isolate min-h-[100dvh] w-full bg-white text-[#0B0E1A] pt-20 md:pt-24 pb-8 md:pb-10 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
     >
-      <div className="hero-scroll-stage max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-6 will-change-transform">
+      <div className="hero-scroll-stage max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-6">
         {/* Top Metadata Strip */}
         <div className="hero-top-strip flex flex-wrap items-center justify-between gap-3 pt-2 border-b border-[#0B0E1A]/12 pb-3">
           <div className="flex items-center gap-2.5">
@@ -195,39 +231,65 @@ export default function Hero({ onNavigate }) {
             className="kx-display text-[clamp(3.1rem,9.2vw,8rem)] leading-[0.86] tracking-[-0.02em] text-[#0B0E1A] select-none"
             aria-label={`${t.hero.headlineLine1Left} ${t.hero.headlineLine1Right} ${t.hero.headlineLine2} ${t.hero.headlineLine3}`}
           >
-            <span className="flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-2 mb-1 sm:mb-2">
+            <span className="hero-split-left flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-2 mb-1 sm:mb-2">
               <span className="inline-block overflow-hidden pt-[0.06em] pb-[0.06em]">
                 <span className="hero-line-inner inline-block">
                   <AnimatedWords text={t.hero.headlineLine1Left} />
                 </span>
               </span>
 
-              {/* Inline Interactive Kinetic Media Pill */}
-              <a
-                ref={pillRef}
-                href="#projects"
-                onClick={(e) => handleNav(e, '#projects')}
-                data-thread-anchor="hero-pill"
-                data-thread-loop="circle"
-                data-cursor="WORK"
-                className="group relative inline-flex items-center justify-center w-[clamp(140px,18vw,250px)] h-[clamp(48px,6.4vw,86px)] rounded-full overflow-hidden bg-[#080A12] border border-[#0B0E1A]/20 align-middle transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]"
-                aria-label={t.hero.pillAction}
-              >
-                <img
-                  src={HERO_REEL_PLATES[plateIdx]}
-                  alt=""
-                  className="absolute inset-0 w-full h-full object-cover opacity-85 transition-transform duration-700 group-hover:scale-110"
-                />
-                <span className="absolute inset-0 bg-[#080A12]/45 group-hover:bg-[#C92A1D]/60 transition-colors duration-300" />
-                <span className="relative z-10 inline-flex items-center gap-2 px-3 py-1">
-                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#0B0E1A] flex items-center justify-center shrink-0">
-                    <Play weight="fill" className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
+              {/* Inline Interactive Kinetic Media Pill with Layered Shutter Crossfade */}
+              <span className="hero-pill-scroll-scale inline-block align-middle">
+                <a
+                  ref={pillRef}
+                  href="#projects"
+                  onClick={(e) => handleNav(e, '#projects')}
+                  onMouseEnter={() => {
+                    isPillPausedRef.current = true;
+                  }}
+                  onMouseLeave={() => {
+                    isPillPausedRef.current = false;
+                  }}
+                  onFocus={() => {
+                    isPillPausedRef.current = true;
+                  }}
+                  onBlur={() => {
+                    isPillPausedRef.current = false;
+                  }}
+                  data-thread-anchor="hero-pill"
+                  data-thread-loop="circle"
+                  data-cursor="WORK"
+                  className="group relative inline-flex items-center justify-center w-[clamp(140px,18vw,250px)] h-[clamp(48px,6.4vw,86px)] rounded-full overflow-hidden bg-[#080A12] border border-[#0B0E1A]/20 align-middle transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]"
+                  aria-label={t.hero.pillAction}
+                >
+                  {HERO_REEL_PLATES.map((src, idx) => {
+                    const active = idx === plateIdx;
+                    return (
+                      <img
+                        key={src}
+                        src={src}
+                        alt=""
+                        loading="eager"
+                        decoding="async"
+                        className={`absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-700 ease-out ${
+                          active
+                            ? 'opacity-90 scale-100 group-hover:scale-110'
+                            : 'opacity-0 scale-105'
+                        }`}
+                      />
+                    );
+                  })}
+                  <span className="absolute inset-0 bg-[#080A12]/45 group-hover:bg-[#C92A1D]/60 transition-colors duration-300" />
+                  <span className="relative z-10 inline-flex items-center gap-2 px-3 py-1">
+                    <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#0B0E1A] flex items-center justify-center shrink-0">
+                      <Play weight="fill" className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
+                    </span>
+                    <span className="font-mono text-[10px] sm:text-xs font-semibold tracking-[0.1em] text-white uppercase whitespace-nowrap">
+                      {t.hero.pillAction}
+                    </span>
                   </span>
-                  <span className="font-mono text-[10px] sm:text-xs font-semibold tracking-[0.1em] text-white uppercase whitespace-nowrap">
-                    {t.hero.pillAction}
-                  </span>
-                </span>
-              </a>
+                </a>
+              </span>
 
               <span className="inline-block overflow-hidden pt-[0.06em] pb-[0.06em]">
                 <span className="hero-line-inner inline-block">
@@ -236,13 +298,13 @@ export default function Hero({ onNavigate }) {
               </span>
             </span>
 
-            <span className="block overflow-hidden pt-[0.04em] pb-[0.06em] mb-1 sm:mb-2">
+            <span className="hero-split-right block overflow-hidden pt-[0.04em] pb-[0.06em] mb-1 sm:mb-2">
               <span className="hero-line-inner block">
                 <AnimatedWords text={t.hero.headlineLine2} />
               </span>
             </span>
 
-            <span className="block overflow-hidden pt-[0.04em] pb-[0.06em] text-[#C92A1D]">
+            <span className="hero-split-left block overflow-hidden pt-[0.04em] pb-[0.06em] text-[#C92A1D]">
               <span className="hero-line-inner block">
                 <AnimatedWords text={t.hero.headlineLine3} />
               </span>
@@ -251,7 +313,7 @@ export default function Hero({ onNavigate }) {
         </div>
 
         {/* Bottom Value Prop + Dual CTAs + Active Preview Strip */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-4 border-t border-[#0B0E1A]/12">
+        <div className="hero-bottom-bar grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-4 border-t border-[#0B0E1A]/12">
           <div className="lg:col-span-6 space-y-4">
             <p className="hero-bottom-item text-sm sm:text-base text-[#4A5068] max-w-[54ch] leading-relaxed">
               {t.hero.subtext}
@@ -259,8 +321,12 @@ export default function Hero({ onNavigate }) {
 
             <div className="hero-bottom-item flex flex-wrap items-center gap-3">
               <a
+                ref={primaryCtaRef}
                 href="#projects"
                 onClick={(e) => handleNav(e, '#projects')}
+                onPointerMove={(e) => magneticMoveRef.current?.(e)}
+                onPointerLeave={() => magneticResetRef.current?.()}
+                onPointerCancel={() => magneticResetRef.current?.()}
                 className="min-h-[44px] px-6 py-2.5 rounded-full bg-[#0B0E1A] text-white hover:bg-[#C92A1D] active:scale-[0.98] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-semibold uppercase tracking-[0.06em] whitespace-nowrap"
               >
                 <span>{t.hero.primaryCta}</span>
@@ -280,8 +346,9 @@ export default function Hero({ onNavigate }) {
           <div className="hero-bottom-item lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-4">
             {/* Compact Active Release Strip */}
             <a
-              href="#projects"
-              onClick={(e) => handleNav(e, '#projects')}
+              href="https://play.google.com/store/apps/details?id=com.rakaalpiansyah.rehat_app&pcampaignid=web_share"
+              target="_blank"
+              rel="noopener noreferrer"
               className="group flex items-center gap-3.5 p-2.5 pr-4 rounded-xl bg-[#F5F4F0] border border-[#0B0E1A]/10 hover:border-[#C92A1D] transition-colors"
             >
               <div className="w-12 h-12 rounded-lg bg-[#080A12] p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
@@ -295,8 +362,8 @@ export default function Hero({ onNavigate }) {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#C92A1D] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#C92A1D]" aria-hidden="true" />
                   <span>{t.hero.activeCardBadge}</span>
-                  <span className="tabular-nums text-[#4A5068]">{formatTimecode(frameTick)}</span>
                 </div>
                 <p className="text-xs sm:text-sm font-semibold text-[#0B0E1A] truncate">
                   {t.hero.activeCardTitle}

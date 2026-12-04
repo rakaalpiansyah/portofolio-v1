@@ -16,7 +16,7 @@ Present Raka Alpiansyah's verified engineering portfolio, live production applic
 
 ## Positioning
 
-A Software & AI Engineer based in Bandung, Indonesia (Informatics Engineering, Universitas Nasional Pasim) combining Laravel backend production systems, Python/FastAPI AI pipelines, Hyperledger Fabric consortium smart contracts, and published Flutter mobile apps (`Rehat` on Google Play Store).
+A Software & AI Engineer based in Bandung, Indonesia (Informatics Engineering) combining Laravel backend production systems, Python/FastAPI AI pipelines, Hyperledger Fabric consortium smart contracts, and published Flutter mobile apps (`Rehat` on Google Play Store).
 
 ## Operating Context
 
@@ -32,14 +32,14 @@ Single-page Vite + React web application deployed with relative base path (`base
 ## Brand Commitments
 
 - Name: Raka Alpiansyah (`rakaalpiansyah`, `@vcols_`).
-- Interactive Three.js 3D `</>` sculpture & rotating industrial chains (`EngineeringManifesto`) retained as a signature engineering centerpiece.
+- Interactive Three.js 3D Monolithic Tensor Core (`EngineeringManifesto`) crafted with `RoomEnvironment` softbox reflections, 7 chamfered obsidian/titanium wafer slabs, and a refractive ruby optical glass core responding to scroll explosion, 360-degree orbit drag, weighted pointer tracking, and hold-to-compress physics.
 
 ## Evidence on Hand
 
 - Portrait photograph: `public/foto1.webp`.
 - Live mobile app icon/visual: `public/projects/rehat.webp`.
 - Six verified engineering projects: `"Rehat" Mental Productivity` (Flutter, Google Play Store), `Meeting AI` (FastAPI + Whisper AI on Railway), `AgriTraceChain` (Hyperledger Fabric 5-org consortium + Caliper), `PlantVillage AI` (Custom 4-Block CNN, 97.12% test accuracy, TFLite ~6ms CPU), `GreenV` (1st Place National MIPA SDGs 2024 Universitas Jambi), `PT. Royale Essence Indonesia E-Commerce` (Laravel 11, KiriminAja, Payment Gateway, Watzap).
-- Four verified track record items: Back End Developer at Sonasoft IT Services LLC (Feb 2026 - Jun 2026), Backend Web Developer Intern at PT. Royale Essence Indonesia, Informatics Engineering (Universitas Nasional Pasim / Juara 1 MIPA SDGs 2024), Internship/PKL at PT POS INDONESIA (PERSERO) (Oct 2021 - Dec 2021).
+- Four verified track record items: Back End Developer at Sonasoft IT Services LLC (Feb 2026 - Jun 2026), Backend Web Developer Intern at PT. Royale Essence Indonesia, Informatics Engineering (Juara 1 MIPA SDGs 2024), Internship/PKL at PT POS INDONESIA (PERSERO) (Oct 2021 - Dec 2021).
 - Four verified credentials: Juara 1 Nasional MIPA SDGs 2024 (Universitas Jambi), Cloud Technical Series OnBoard Edition, Cisco CCNA & Linux Networking Academy, Oracle Academy SQL & Database Design.
 - Absences that must not be fabricated: no client testimonials, no star ratings, no view/download counts, no generic FAQs.
 

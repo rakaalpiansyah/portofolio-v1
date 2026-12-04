@@ -57,16 +57,17 @@ export default function Footer({ onNavigate, onScrollTop }) {
 
       gsap.fromTo(
         '.footer-wordmark-inner',
-        { yPercent: 72 },
+        { scale: 0.9, backgroundPositionY: '35%' },
         {
-          yPercent: 0,
-          duration: 1.05,
-          ease: 'power4.out',
-          clearProps: 'transform',
+          scale: 1,
+          backgroundPositionY: '65%',
+          ease: 'none',
+          clearProps: 'transform,backgroundPositionY',
           scrollTrigger: {
             trigger: '.footer-wordmark-wrap',
-            start: 'top bottom-=16px',
-            toggleActions: 'play none none reverse',
+            start: 'top bottom',
+            end: 'bottom bottom',
+            scrub: 0.7,
           },
         }
       );
@@ -89,7 +90,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
       id="footer"
       ref={footerRef}
       data-canvas-theme="accent"
-      className="relative w-full bg-[#C92A1D] text-white pt-16 pb-8 px-4 sm:px-8 overflow-hidden"
+      className="relative isolate w-full bg-[#C92A1D] text-white pt-16 pb-8 px-4 sm:px-8 overflow-hidden"
     >
       <div className="max-w-[1440px] mx-auto space-y-12">
         {/* Top Columns */}
@@ -101,17 +102,17 @@ export default function Footer({ onNavigate, onScrollTop }) {
             <p className="text-sm text-white leading-relaxed max-w-[38ch]">{t.footer.bio}</p>
             <a
               href="mailto:rakaalpiansyah@gmail.com"
-              className="inline-block font-mono text-xs sm:text-sm underline underline-offset-4 text-white hover:text-[#FFD8D2] transition-colors"
+              className="min-h-[44px] inline-flex items-center font-mono text-xs sm:text-sm underline underline-offset-4 text-white hover:text-[#FFD8D2] transition-colors"
             >
               rakaalpiansyah@gmail.com
             </a>
           </div>
 
-          <div className="footer-col lg:col-span-3 space-y-3">
+          <div className="footer-col lg:col-span-3 space-y-2">
             <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2]">
               {t.footer.navTitle}
             </p>
-            <ul className="space-y-1.5 text-sm">
+            <ul className="space-y-0.5 text-sm">
               {[
                 { href: '#hero', label: 'Home' },
                 { href: '#about', label: t.nav.about },
@@ -125,7 +126,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
                   <a
                     href={link.href}
                     onClick={(e) => handleLink(e, link.href)}
-                    className="text-white hover:text-[#FFD8D2] transition-colors inline-block py-0.5"
+                    className="min-h-[44px] text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center"
                   >
                     {link.label}
                   </a>
@@ -134,17 +135,17 @@ export default function Footer({ onNavigate, onScrollTop }) {
             </ul>
           </div>
 
-          <div className="footer-col lg:col-span-2 space-y-3">
+          <div className="footer-col lg:col-span-2 space-y-2">
             <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2]">
               {t.footer.projectsTitle}
             </p>
-            <ul className="space-y-1.5 text-sm">
+            <ul className="space-y-0.5 text-sm">
               {t.projects.items.slice(0, 5).map((item) => (
                 <li key={item.shortTitle}>
                   <a
                     href="#projects"
                     onClick={(e) => handleLink(e, '#projects')}
-                    className="text-white hover:text-[#FFD8D2] transition-colors inline-block py-0.5"
+                    className="min-h-[44px] text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center"
                   >
                     {item.shortTitle}
                   </a>
@@ -154,24 +155,42 @@ export default function Footer({ onNavigate, onScrollTop }) {
           </div>
 
           <div className="footer-col lg:col-span-3 space-y-5">
-            <div className="space-y-3">
+            <div className="space-y-2">
               <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2]">
                 {t.footer.socialTitle}
               </p>
-              <ul className="space-y-1.5 text-sm">
+              <ul className="space-y-0.5 text-sm">
                 {[
-                  { name: 'GitHub', href: 'https://github.com/rakaalpiansyah' },
-                  { name: 'LinkedIn', href: 'https://www.linkedin.com/in/rakaalpiansyah' },
-                  { name: 'Instagram', href: 'https://www.instagram.com/vcols_/' },
+                  {
+                    name: 'GitHub',
+                    handle: '@rakaalpiansyah',
+                    ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
+                    href: 'https://github.com/rakaalpiansyah',
+                  },
+                  {
+                    name: 'LinkedIn',
+                    handle: 'in/rakaalpiansyah',
+                    ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
+                    href: 'https://www.linkedin.com/in/rakaalpiansyah',
+                  },
+                  {
+                    name: 'Instagram',
+                    handle: '@vcols_',
+                    ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
+                    href: 'https://www.instagram.com/vcols_/',
+                  },
                 ].map((soc) => (
                   <li key={soc.name}>
                     <a
                       href={soc.href}
                       target="_blank"
                       rel="me noopener noreferrer"
-                      className="text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center gap-1 py-0.5"
+                      aria-label={soc.ariaLabel}
+                      title={soc.ariaLabel}
+                      className="min-h-[44px] text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center gap-1.5"
                     >
                       <span>{soc.name}</span>
+                      <span className="font-mono text-xs text-white/95">({soc.handle})</span>
                       <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                   </li>
