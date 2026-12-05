@@ -383,7 +383,7 @@ export default function Projects() {
 
       <div
         ref={pinStageRef}
-        className="relative z-10 w-full lg:h-[100dvh] py-16 sm:py-20 lg:pt-20 lg:pb-8 px-4 sm:px-8 lg:flex lg:flex-col lg:justify-center overflow-hidden"
+        className="relative z-10 w-full lg:h-[100dvh] py-20 lg:pt-20 lg:pb-8 px-4 sm:px-8 lg:flex lg:flex-col lg:justify-center overflow-hidden"
       >
         <div className="max-w-[1440px] w-full mx-auto space-y-8 lg:space-y-5">
           {/* Header + Deck Controls */}

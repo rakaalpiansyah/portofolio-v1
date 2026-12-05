@@ -159,6 +159,7 @@ export function ScrollControlProvider({ children }) {
 
   const scrollToTarget = useCallback(
     (selectorOrEl) => {
+      lockTokensRef.current.delete('menu');
       clearCanvasTouchLocks();
       const target =
         typeof selectorOrEl === 'string' ? document.querySelector(selectorOrEl) : selectorOrEl;
@@ -167,8 +168,14 @@ export function ScrollControlProvider({ children }) {
       const host = target.closest('.pin-spacer') || target;
       const targetY = Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY));
 
+      if (typeof selectorOrEl === 'string' && selectorOrEl.startsWith('#') && window.history?.replaceState) {
+        window.history.replaceState(null, '', selectorOrEl);
+      }
+
       if (lenisRef.current) {
-        lenisRef.current.scrollTo(targetY, { duration: 1.05 });
+        lenisRef.current.start();
+        lenisRef.current.resize();
+        lenisRef.current.scrollTo(targetY, { duration: 1.0, force: true });
       } else {
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       }
@@ -177,9 +184,14 @@ export function ScrollControlProvider({ children }) {
   );
 
   const scrollToTop = useCallback(() => {
+    lockTokensRef.current.delete('menu');
     clearCanvasTouchLocks();
+    if (window.history?.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(0, { duration: 1.15 });
+      lenisRef.current.start();
+      lenisRef.current.scrollTo(0, { duration: 1.1, force: true });
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }

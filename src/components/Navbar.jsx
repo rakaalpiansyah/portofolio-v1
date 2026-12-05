@@ -24,32 +24,8 @@ function RollLink({ href, label, onClick, isActive = false, className = '' }) {
   );
 }
 
-export default function Navbar({ activeTheme = 'light', activeSection = 'hero', onNavigate }) {
-  const { lang, setLang, t } = useLanguage();
-  const { lockScroll, unlockScroll } = useScrollControl();
-  const prefersReduced = useReducedMotion();
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+const MenuLocalClock = React.memo(function MenuLocalClock() {
   const [bandungTime, setBandungTime] = useState('');
-
-  const overlayRef = useRef(null);
-  const menuBtnRef = useRef(null);
-  const closeBtnRef = useRef(null);
-  const sentinelRef = useRef(null);
-
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        setScrolled(!entries[0].isIntersecting);
-      },
-      { threshold: 0.01 }
-    );
-    obs.observe(sentinel);
-    return () => obs.disconnect();
-  }, []);
 
   useEffect(() => {
     const updateClock = () => {
@@ -69,6 +45,39 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
     updateClock();
     const id = setInterval(updateClock, 1000);
     return () => clearInterval(id);
+  }, []);
+
+  return (
+    <span className="font-mono text-sm font-semibold tabular-nums text-[#F2F2EC]">
+      {bandungTime}
+    </span>
+  );
+});
+
+export default function Navbar({ activeTheme = 'light', activeSection = 'hero', onNavigate }) {
+  const { lang, setLang, t } = useLanguage();
+  const { lockScroll, unlockScroll } = useScrollControl();
+  const prefersReduced = useReducedMotion();
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const overlayRef = useRef(null);
+  const menuBtnRef = useRef(null);
+  const closeBtnRef = useRef(null);
+  const sentinelRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        setScrolled(!entries[0].isIntersecting);
+      },
+      { threshold: 0.01 }
+    );
+    obs.observe(sentinel);
+    return () => obs.disconnect();
   }, []);
 
   useEffect(() => {
@@ -99,13 +108,22 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
 
   const handleLinkClick = (e, href) => {
     e.preventDefault();
-    if (menuOpen) {
+    const wasMenuOpen = menuOpen;
+    if (wasMenuOpen) {
+      unlockScroll('menu');
       setMenuOpen(false);
     }
-    if (onNavigate) {
-      onNavigate(href);
+    const navigateNow = () => {
+      if (onNavigate) {
+        onNavigate(href);
+      } else {
+        document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
+      }
+    };
+    if (wasMenuOpen) {
+      requestAnimationFrame(navigateNow);
     } else {
-      document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
+      navigateNow();
     }
   };
 
@@ -266,12 +284,12 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
             <button
               ref={menuBtnRef}
               type="button"
-              onClick={() => setMenuOpen(true)}
+              onClick={() => setMenuOpen((prev) => !prev)}
               aria-label={t.nav.menuAria}
               aria-expanded={menuOpen}
               className={`${
                 activeTheme === 'dark' ? 'dx-keycap-btn-dark' : 'dx-keycap-btn'
-              } min-w-[44px] min-h-[42px] px-3 sm:px-3.5 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] ${
+              } min-w-[44px] min-h-[44px] px-3 sm:px-3.5 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] ${
                 themeClasses.menuBtn
               }`}
             >
@@ -313,15 +331,20 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
               duration: prefersReduced ? 0.14 : 0.54,
               ease: [0.76, 0, 0.24, 1],
             }}
-            className="fixed inset-0 bg-[#282B1E] text-[#F2F2EC] overflow-y-auto"
+            data-lenis-prevent
+            className="fixed inset-0 bg-[#282B1E] text-[#F2F2EC] overflow-y-auto overscroll-contain"
           >
             <ContourField variant="olive" className="fixed opacity-95" />
 
             <div className="relative z-10 max-w-[1440px] mx-auto min-h-[100dvh] px-4 sm:px-8 pt-4 pb-6 sm:py-6 flex flex-col justify-between gap-4 sm:gap-8">
               <div className="flex items-center justify-between h-12 sm:h-14">
-                <span className="kx-display text-2xl sm:text-3xl tracking-tight text-[#F2F2EC]">
+                <a
+                  href="#hero"
+                  onClick={(e) => handleLinkClick(e, '#hero')}
+                  className="kx-display text-2xl sm:text-3xl tracking-tight text-[#F2F2EC] hover:text-[#D2FF00] transition-colors py-1"
+                >
                   RAKA<span className="text-[#D2FF00]">.</span> ALPIANSYAH
-                </span>
+                </a>
 
                 <button
                   ref={closeBtnRef}
@@ -519,9 +542,7 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
                       <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#B6BAAB] block">
                         {t.nav.localTimeLabel}
                       </span>
-                      <span className="font-mono text-sm font-semibold tabular-nums text-[#F2F2EC]">
-                        {bandungTime}
-                      </span>
+                      <MenuLocalClock />
                     </div>
 
                     <div className="inline-flex items-center p-1 rounded-full bg-[#161812] border border-[#F2F2EC]/20 text-xs font-mono">

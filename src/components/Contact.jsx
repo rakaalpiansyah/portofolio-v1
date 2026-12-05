@@ -308,7 +308,7 @@ export default function Contact() {
       id="contact"
       ref={sectionRef}
       data-canvas-theme="light"
-      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] pt-14 md:pt-24 pb-10 md:pb-16 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-hidden"
+      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] pt-20 md:pt-24 pb-10 md:pb-16 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-hidden"
     >
       <ContourField variant="stone" />
 
