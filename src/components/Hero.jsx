@@ -77,6 +77,8 @@ export default function Hero({ onNavigate, ready = true }) {
   const leftStickerRot = useTransform(scrollYProgress, [0, 1], [-5, -11]);
   const rightStickerY = useTransform(scrollYProgress, [0, 1], [0, -76]);
   const rightStickerRot = useTransform(scrollYProgress, [0, 1], [4, 10]);
+  const mobileLeftStickerY = useTransform(scrollYProgress, [0, 1], [0, -14]);
+  const mobileRightStickerY = useTransform(scrollYProgress, [0, 1], [0, -22]);
   const stageY = useTransform(scrollYProgress, [0, 1], [0, 72]);
 
   const { displayText: scrambledRole, ref: roleRef } = useScrambleText(t.hero.roleScramble, {
@@ -162,12 +164,15 @@ export default function Hero({ onNavigate, ready = true }) {
 
       if (now - lastTouchMs > 1800) {
         const ts = (now - startMs) / 1000;
-        const idleYRatio = width < 768 ? 0.72 + 0.1 * Math.sin(ts * 1.65) : 0.48 + 0.2 * Math.sin(ts * 1.65);
-        pushPoint(
-          width * (0.76 + 0.14 * Math.sin(ts * 0.95)),
-          height * idleYRatio,
-          0.78
-        );
+        const idleXRatio =
+          width < 768
+            ? 0.5 + 0.3 * Math.sin(ts * 0.95)
+            : 0.9 + 0.055 * Math.sin(ts * 0.95);
+        const idleYRatio =
+          width < 768
+            ? 0.8 + 0.045 * Math.sin(ts * 1.65)
+            : 0.44 + 0.18 * Math.sin(ts * 1.65);
+        pushPoint(width * idleXRatio, height * idleYRatio, 0.78);
       }
 
       for (let i = points.length - 1; i >= 0; i--) {
@@ -333,7 +338,7 @@ export default function Hero({ onNavigate, ready = true }) {
       <motion.div
         aria-hidden="true"
         style={prefersReduced ? undefined : { y: leftStickerY, rotate: leftStickerRot }}
-        className="hidden md:flex pointer-events-none select-none absolute right-[8%] top-[46%] z-20"
+        className="hidden md:flex pointer-events-none select-none absolute left-[4%] lg:left-[7%] top-[21%] z-20"
       >
         <span className="hx-sticker-hop dx-sticker-badge rounded-full bg-[#D2FF00] text-[#11120E] px-3.5 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
           <span className="w-2 h-2 rounded-full bg-[#11120E]" />
@@ -344,7 +349,7 @@ export default function Hero({ onNavigate, ready = true }) {
       <motion.div
         aria-hidden="true"
         style={prefersReduced ? undefined : { y: rightStickerY, rotate: rightStickerRot }}
-        className="hidden md:flex pointer-events-none select-none absolute right-[20%] top-[64%] z-20"
+        className="hidden md:flex pointer-events-none select-none absolute right-[4%] lg:right-[7%] top-[67%] z-20"
       >
         <span className="hx-sticker-hop hx-sticker-hop-alt dx-sticker-badge rounded-xl bg-white text-[#11120E] px-3.5 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
           <span className="w-2 h-2 rounded-full bg-[#D2FF00] border border-[#11120E]" />
@@ -356,7 +361,7 @@ export default function Hero({ onNavigate, ready = true }) {
         style={prefersReduced ? undefined : { y: stageY }}
         className="relative z-10 max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-3 md:gap-5 will-change-transform"
       >
-        <div className="my-auto space-y-4 sm:space-y-6 py-2">
+        <div className="my-auto flex flex-col items-center text-center space-y-4 sm:space-y-6 py-2">
           <span
             ref={roleRef}
             className="hero-bottom-item block font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-[#282B1E]"
@@ -366,7 +371,7 @@ export default function Hero({ onNavigate, ready = true }) {
 
           <h1
             aria-label={`${t.hero.headlineLine1} ${t.hero.headlineLine2Left} ${activeWord} ${t.hero.headlineLine3}`}
-            className="kx-display tracking-[-0.02em] text-[#11120E]"
+            className="kx-display tracking-[-0.02em] text-[#11120E] text-center"
           >
             <span className="block overflow-hidden pt-[0.06em] pb-[0.04em] text-[clamp(3rem,9.5vw,8.75rem)] leading-[0.86]">
               <span className="hero-line-inner block">
@@ -375,14 +380,14 @@ export default function Hero({ onNavigate, ready = true }) {
             </span>
 
             <span className="block overflow-hidden pt-[0.08em] pb-[0.12em] text-[clamp(1.9rem,5.2vw,4.6rem)] leading-[1.06]">
-              <span className="hero-line-inner flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5">
+              <span className="hero-line-inner flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-1.5">
                 <span className="ln-serif italic text-[#282B1E]">{t.hero.headlineLine2Left}</span>
                 <motion.span
                   layout
                   transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 360, damping: 30 }}
-                  className="relative inline-grid grid-cols-1 grid-rows-1 items-center overflow-hidden align-bottom dx-sticker-badge rounded-xl bg-[#D2FF00] text-[#11120E] px-[0.22em] py-[0.02em] leading-[1.0]"
+                  className="relative inline-grid grid-cols-1 grid-rows-1 place-items-center overflow-hidden align-bottom dx-sticker-badge rounded-xl bg-[#D2FF00] text-[#11120E] px-[0.22em] py-[0.02em] leading-[1.0]"
                 >
-                  <AnimatePresence initial={false}>
+                  <AnimatePresence initial={false} mode="popLayout">
                     <motion.span
                       key={activeWord}
                       initial={prefersReduced ? false : { y: '100%', opacity: 0.45 }}
@@ -403,9 +408,42 @@ export default function Hero({ onNavigate, ready = true }) {
             </span>
           </h1>
 
-          <p className="hero-bottom-item text-sm sm:text-base text-[#4D5142] max-w-[52ch] leading-relaxed">
+          <p className="hero-bottom-item text-sm sm:text-base text-[#4D5142] max-w-[54ch] mx-auto text-center leading-relaxed">
             {t.hero.subtext}
           </p>
+
+          {/* Mobile animated tilted stickers matching desktop BANDUNG, ID & 06 LIVE SYSTEMS */}
+          <div
+            aria-hidden="true"
+            className="hero-bottom-item flex md:hidden flex-wrap items-center justify-center gap-3.5 pt-2 pb-1 pointer-events-none select-none"
+          >
+            <motion.div
+              style={
+                prefersReduced
+                  ? { rotate: -5 }
+                  : { y: mobileLeftStickerY, rotate: leftStickerRot }
+              }
+            >
+              <span className="hx-sticker-hop dx-sticker-badge rounded-full bg-[#D2FF00] text-[#11120E] px-3 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
+                <span className="w-2 h-2 rounded-full bg-[#11120E]" />
+                <span>BANDUNG, ID</span>
+              </span>
+            </motion.div>
+
+            <motion.div
+              style={
+                prefersReduced
+                  ? { rotate: 4 }
+                  : { y: mobileRightStickerY, rotate: rightStickerRot }
+              }
+              className="mt-1.5"
+            >
+              <span className="hx-sticker-hop hx-sticker-hop-alt dx-sticker-badge rounded-xl bg-white text-[#11120E] px-3 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
+                <span className="w-2 h-2 rounded-full bg-[#D2FF00] border border-[#11120E]" />
+                <span>06 LIVE SYSTEMS</span>
+              </span>
+            </motion.div>
+          </div>
         </div>
 
         {/* Bottom HUD bar padded on right above md so fixed FloatingQuickPill never overlaps controls */}
