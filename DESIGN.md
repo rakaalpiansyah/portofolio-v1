@@ -1,26 +1,28 @@
 ---
-name: Raka Alpiansyah Portfolio
-description: Swiss Signal Vermilion kinetic engineering film portfolio design system
+name: Raka Alpiansyah Portfolio (v3 Lando Telemetry x Decathlon Tactile Fusion)
+description: Dark-olive, warm-stone, and acid-lime kinetic engineering portfolio fusing Lando Norris telemetry choreography, Decathlon tactile physics, Habito spatial transitions, and isolated Three.js PBR WebGL
 colors:
-  paper: "#FFFFFF"
-  mist: "#F5F4F0"
-  obsidian: "#080A12"
-  obsidian-elevated: "#111524"
-  ink: "#0B0E1A"
-  ink-muted: "#4A5068"
-  ink-light: "#F8F9FC"
-  ink-light-muted: "#A3AAC2"
-  vermilion: "#C92A1D"
-  vermilion-bright: "#FF5B4D"
-  vermilion-tint: "#FFD8D2"
-  vermilion-dark: "#9E1F14"
+  stone: "#F2F2EC"
+  olive: "#282B1E"
+  obsidian: "#11120E"
+  obsidian-elevated: "#161812"
+  ink: "#11120E"
+  ink-muted: "#4B4E3E"
+  ink-light: "#F2F2EC"
+  ink-light-muted: "#B6BAAB"
+  acid-lime: "#D2FF00"
+  acid-lime-muted: "#82A000"
 typography:
   display:
     fontFamily: "\"Big Shoulders Display\", \"Inter Tight\", sans-serif"
-    fontSize: "clamp(2.8rem, 9.2vw, 8rem)"
+    fontSize: "clamp(2.8rem, 8.8vw, 7.5rem)"
     fontWeight: 900
     lineHeight: 0.86
     letterSpacing: "-0.02em"
+  editorial:
+    fontFamily: "\"Bodoni Moda\", Georgia, serif"
+    fontStyle: "italic"
+    fontWeight: 700
   body:
     fontFamily: "\"Inter Tight\", system-ui, sans-serif"
     fontSize: "1rem"
@@ -42,120 +44,89 @@ spacing:
   lg: "80px"
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    backgroundColor: "{colors.acid-lime}"
+    textColor: "{colors.obsidian}"
     rounded: "{rounded.pill}"
     padding: "10px 24px"
-  button-primary-hover:
-    backgroundColor: "{colors.vermilion}"
-    textColor: "{colors.paper}"
-  button-accent:
-    backgroundColor: "{colors.vermilion}"
-    textColor: "{colors.paper}"
+  button-secondary:
+    backgroundColor: "{colors.olive}"
+    textColor: "{colors.stone}"
     rounded: "{rounded.pill}"
-    padding: "12px 28px"
+    padding: "10px 24px"
 ---
 
-# Design System: Raka Alpiansyah Portfolio
+# Design System: Raka Alpiansyah Portfolio (v2 Lando Telemetry)
 
 ## Overview
 
-**Creative North Star: "The Kinetic Engineering Reel"**
+**Creative North Star: "Telemetry Motion & Editorial Precision"**
 
-This design system structures Raka Alpiansyah's portfolio as a continuous architectural motion sequence rather than a static grid of boxes. Eight alternating chapters transition across white paper, warm stone mist, deep cinematic obsidian, and full-bleed Swiss Signal Vermilion, bound together by one scroll-drawn SVG thread that passes through focal anchors from the opening headline to the footer.
+This design system structures Raka Alpiansyah's portfolio as a continuous kinetic motion narrative across Warm Stone (`#F2F2EC`), Deep Tactical Olive (`#282B1E`), Obsidian Dark (`#11120E`), and high-energy Acid Lime (`#D2FF00`). Seven alternating chapters maintain strict factual fidelity while delivering high-contrast editorial typography, floating telemetry vectors, and scroll-scrubbed spatial choreography across desktop and mobile.
 
-Typography pairs ultra-condensed uppercase display lettering for immediate poster authority with clean humanist body copy and tabular monospace metadata.
+Typography contrasts monumental condensed uppercase display lettering (`Big Shoulders Display`) with italic serif editorial accents (`Bodoni Moda`), crisp `Inter Tight` paragraphs, and tabular `JetBrains Mono` telemetry markers.
 
 **Key Characteristics:**
-- High-contrast alternating chapter canvases (`#FFFFFF`, `#F5F4F0`, `#080A12`, `#C92A1D`)
-- Single continuous dual-clipped SVG thread synchronized to scroll progress
-- Condensed uppercase display headlines paired with `60ch` readable body columns
-- Keyboard-accessible controls, visible focus indicators, and full `prefers-reduced-motion` parity
+- Alternating stone, tactical olive, obsidian dark, and acid-lime canvas zones (`#F2F2EC`, `#282B1E`, `#11120E`, `#D2FF00`)
+- Text-only Hero kinetic ribbon canvas paired with a continuous document-spanning dual-masked SVG thread (`KineticThread`) synced 1:1 with viewport scroll position across outer page margins
+- Editorial `Bodoni Moda` italic accents embedded inside ultra-condensed display headlines
+- Keyboard-accessible controls, visible focus indicators, WCAG AA contrast across every state, and full `prefers-reduced-motion` parity
 
 ## Colors
 
-One deliberate accent family (Swiss Signal Vermilion) activates alternating neutral light and obsidian dark grounds.
+One electric signal accent family (Acid Lime `#D2FF00`) paired with Deep Olive (`#282B1E`) activates neutral Warm Stone (`#F2F2EC`) and Pitch Obsidian (`#11120E`) canvases.
 
-### Primary
-- **Swiss Signal Vermilion** (`#C92A1D`): Primary brand accent used on light/mist grounds (`5.48:1` white/`#C92A1D` and `#C92A1D`/`#FFFFFF`; `4.98:1` on Mist), full-bleed Capabilities and Footer chapters, active process indicators, and the contact disc CTA.
-- **Signal Vermilion Bright** (`#FF5B4D`): High-contrast dark-ground accent (`6.44:1` against `#080A12`) used on Selected Work, 3D Showreel split titles, and dark-surface active states.
-- **Vermilion Display Tint** (`#FFD8D2`): Reserved strictly for large bold display headlines (`>= 36px`, `4.18:1` large-text WCAG AA pass) on `#C92A1D` backgrounds.
-- **Vermilion Deep** (`#9E1F14`): Hover/pressed depth shift on `#C92A1D` interactive controls.
+### Primary & Signal
+- **Acid Lime** (`#D2FF00`): Primary high-visibility signal accent used on interactive CTA fills, `About` manifesto accents, active badge highlights, `Capabilities` active SVG brush underlines, `Process` monitor indicators, bottom `Contact` radial transition glow, and the outer `Footer` frame.
+- **Deep Olive** (`#282B1E`): Structural brand canvas for the `About` manifesto, full-screen contour `Navbar` menu overlay, active `Process` phase card, signature card in `Experience`, and floating notched `Footer` container.
+- **Olive Highlight** (`#82A000`): Muted accent token used for subtle borders and vector transitions.
 
 ### Neutral
-- **Paper Canvas** (`#FFFFFF`): Hero, About, and Engineering Process ground.
-- **Architectural Mist** (`#F5F4F0`): Experience and Toolkit ground plus secondary editorial card background on light sections.
-- **Cinematic Obsidian** (`#080A12`) and **Obsidian Elevated** (`#111524`): Selected Work, 3D Showreel, and Contact grounds/panels.
-- **Midnight Ink** (`#0B0E1A`) and **Slate Secondary** (`#4A5068`, `7.96:1` on Paper, `7.23:1` on Mist): Primary and secondary typography on light grounds.
-- **Chalk Ink** (`#F8F9FC`) and **Cool Slate Secondary** (`#A3AAC2`, `8.55:1` on Obsidian): Primary and secondary typography on dark grounds.
+- **Warm Stone** (`#F2F2EC`): Ground canvas for `Hero`, `Experience`, `Capabilities`, `Process`, and `Contact`; primary text ink on `#282B1E` and `#11120E` surfaces.
+- **Obsidian Dark** (`#11120E`) & **Card Dark** (`#161812`): Pitch background for `Projects` Hall of Fame, sticky viewfinder bezel, `Contact` collapsible form container, and primary ink on `#F2F2EC` and `#D2FF00`.
+- **Muted Stone** (`#4B4E3E`): Accessible secondary copy and metadata labels on Warm Stone (`7.5:1` WCAG AAA/AA pass).
+- **Muted Olive Gray** (`#B6BAAB`): Secondary metadata and mono handles on Deep Olive and Obsidian surfaces (`> 7:1` contrast).
 
-**The Single-Accent Rule.** Only Swiss Signal Vermilion and its calibrated dark-surface tint (`#FF5B4D`) act as brand color; no secondary neon or purple gradients appear anywhere on the site.
-
-**The Canvas Contrast Rule.** Body text over `#C92A1D` always uses pure white (`#FFFFFF`); `#FFD8D2` is restricted exclusively to oversized display text.
+**The Acid-Lime Ink Rule.** Dark text (`#11120E` or `#282B1E`, `15.8:1` contrast) is ALWAYS used over `#D2FF00` Acid Lime backgrounds and glows. White or stone text (`#F2F2EC`) never sits directly on `#D2FF00`.
 
 ## Typography
 
 **Display Font:** `Big Shoulders Display` (weights 700, 800, 900; uppercase; fallback `Inter Tight, sans-serif`)
+**Editorial Accent Font:** `Bodoni Moda` (weight 700, italic, `.ln-serif`)
 **Body Font:** `Inter Tight` (weights 400, 500, 600, 700; fallback `system-ui, sans-serif`)
 **Label/Mono Font:** `JetBrains Mono` (weights 400, 500, 600; fallback `monospace`)
 
-**Character:** Compressed industrial Swiss poster lettering contrasts sharply with crisp neo-grotesque reading paragraphs and tabular technical readouts.
-
-### Hierarchy
-- **Display** (900, `clamp(2.8rem, 9.2vw, 8rem)`, line-height `0.86`, letter-spacing `-0.02em`): Hero headline, chapter headings, split manifesto words, and edge-to-edge footer wordmark.
-- **Section Sub-display** (900, `clamp(2.5rem, 6.2vw, 5.5rem)`, line-height `0.86`): Chapter headings in About, Projects, Capabilities, Process, Experience, and Contact.
-- **Card / Phase Title** (900, `1.5rem` to `2.5rem`, line-height `0.95` to `1.0`): Project cards, capability nodes, process cards, and role rows.
-- **Body** (400/500, `0.875rem` to `1rem`, line-height `1.6`, max measure `60ch`): Bio columns, engineering challenges/solutions, and phase descriptions.
-- **Technical Label** (600, `10px` to `12px`, `JetBrains Mono`, letter-spacing `0.08em` to `0.12em`, `tabular-nums`): Chapter indices, timecodes, live Bandung WIB clock, and stack pills.
-
 ## Layout
 
-Content lives inside a `1440px` maximum-width container (`px-4 sm:px-8`) with 12-column desktop compositions (`8 + 4` in About, `5 + 7` in Process, `7 + 5` in Experience and Contact) collapsing cleanly to single-column mobile layouts below `768px`/`1024px`. Section vertical rhythm alternates between generous editorial spacing (`py-20 md:py-28`) and full-viewport pinned stages (`100dvh` in Hero, Desktop Projects, and Desktop 3D Showreel).
+Content lives inside a `1440px` maximum-width container (`px-4 sm:px-8`) with narrative chapter flow:
+`Hero (light)` -> `About (dark olive)` -> `Experience (stone)` -> `Capabilities (stone)` -> `Projects (pitch dark)` -> `Process (stone)` -> `Contact (stone + bottom lime glow)` -> `Footer (acid lime outer + notched olive card)`.
+
+Sticky and pinned desktop stages (`Hero`, desktop `Experience` horizontal timeline, desktop `Process` monitor) adapt cleanly below `1024px` into vertical flow without horizontal overflow (`0px` on desktop, tablet, and `390px` mobile).
 
 ## Elevation & Depth
 
-Surfaces rely primarily on canvas tonal contrast and crisp `1px` hairline borders rather than diffuse drop shadows. Backdrop blur is strictly capped to one element: the fixed header bar (`bg-*/90 backdrop-blur-md`) once scrolled past `28px`.
+Surfaces rely primarily on sharp canvas transitions, `1px` hairline borders (`border-[#282B1E]/15` on light, `border-[#F2F2EC]/15` on dark/olive), and selective Decathlon-inspired tactile offset shadows (`.dx-tactile-btn`, `.dx-tactile-btn-dark`, `.dx-sticker-badge`). Backdrop blur is strictly capped to one element: the fixed semi-transparent header bar.
 
-**The Sharp-Surface Rule.** Cards stay flat against their host ground with `1px` borders (`border-[#0B0E1A]/12` on light, `border-white/15` on dark); only the active center card in the 3D carousel uses directional depth (`shadow-[0_28px_70px_rgba(0,0,0,0.75)]`).
-
-## Shapes
-
-- **Pill Controls (`9999px`):** Primary CTAs, nav menu triggers, filter tabs, language switchers, and circular contact disc.
-- **Editorial Containers (`12px` to `16px`):** ID card, case study drawer, sticky viewfinder monitor, process cards, toolkit container, and project carousel plates.
+All interactive and scroll choreography fuses `landonorris.com` + `decathlon-yeyeweller.index.studio` drivers through GSAP `ScrollTrigger` pinning/scrubbing (`ScrollTrigger.config({ ignoreMobileResize: true })`, `anticipatePin: 1`, `fastScrollEnd: true`, and one-shot header reveals) and `framer-motion` spring/scroll primitives (`layoutId`, `useScroll`, direct 1:1 `useTransform` without double-damping `useSpring` over Lenis, `whileInView`, `AnimatePresence`) paired with `CurvedTransition` arch-to-straight chapter crossfades, ScrollTrigger-synced theme shifts, vector `<clipPath>` `ResizeObserver`-guarded `KineticThread`, and static `ContourField` linework aligned with `prefers-reduced-motion` bypasses.
 
 ## Components
 
-### Buttons
-- **Shape:** Full pill (`9999px`), minimum `44px` interactive height (`min-h-[44px]`).
-- **Primary (Light):** `#0B0E1A` fill with `#FFFFFF` label, shifting to `#C92A1D` on hover and `scale(0.98)` on press.
-- **Primary (Dark/Accent):** `#FF5B4D` or `#FFFFFF` high-contrast fill or `1px` border inversion on hover.
-
-### Navigation
-- Single-line desktop header (`64px` to `72px` height) switching surface/ink colors per active section (`light`, `mist`, `dark`, `accent`) via ScrollTrigger boundary tracking.
-- Rolling vertical dual-span text links (`.kx-roll-link`) and full-screen `#C92A1D` menu overlay closable with `Escape`.
-
-### Inputs / Fields
-- Visible uppercase field labels stacked above `44px`-tall `#080A12` inputs with `#6B728E` borders (`3.82:1` boundary contrast against `#111524`), `#9BA3BC` placeholders (`7.23:1`), and `#FF5B4D` focus states.
-
-### Signature Motion Components
-- **Hero Opposing Split:** Masked typography reveal on load paired with ScrollTrigger-scrubbed opposing horizontal drifts, center media pill dissolve crossfade, and pointer magnetic pull.
-- **Scrubbed Bio Illumination (`About`):** Continuous scroll-scrubbed word-by-word opacity sweep, portrait lens aperture reveal with depth parallax, credential count-up, and pointer-tilted ID card.
-- **KineticThread:** Document-spanning dual-clipped Bezier SVG path (`#C92A1D` on light/mist, `#FFFFFF` on dark/accent) scrubbed via ScrollTrigger with velocity-reactive halo tip on desktop; clean edge progress bar on mobile (`< 768px`).
-- **CustomCursor:** Fixed-dimension GPU transform-scaled cursor ring (`0.82` idle, `1.32` hover, `0.9` click compression) with zero layout thrash and dirty-checked theme color synchronization.
-- **3D Cylindrical Carousel (`Projects`):** Pinned GSAP ScrollTrigger rotating wide 6 project plates (`490px` to `540px`) in `perspective(1800px)` with inner-frame counter-parallax, scroll-velocity skew, pointer micro-tilt, drag-to-scrub, horizontal mobile fallback, and native top-layer `<dialog>` Case Study Drawer with `@starting-style` transitions and automatic focus restoration.
-- **Interactive Orbital Capabilities (`Capabilities`):** Arc-hugging radial ScrollTrigger node entries paired with twin SVG elliptical arcs, flowing signal strokes, non-selected dimming, and a borderless typographic stack readout on hover/select.
-- **Monolithic Tensor Core (`EngineeringManifesto`):** Pinned symmetric clip-path reveal framing the lazy-loaded Three.js PBR hardware sculpture (`RoomEnvironment` softbox IBL, 7 stepped `RoundedBoxGeometry` wafer slabs in anodized obsidian and brushed titanium, precision edge inlays, a refractive ruby optical glass prism housing a titanium compute die, and counter-precessing calibration arcs) with scroll-scrubbed exploded vertical layering, 360-degree inertial drag, weighted pointer tracking, and hold-to-compress physics.
-- **Continuous Process Curtain Wipes (`Process`):** Sticky 4:5 dark viewfinder monitor driven continuously by ScrollTrigger vertical clip-path wipes and inner scale sweeps tied to each phase card alongside a scrubbed Vermilion progress spine.
-- **Velocity Stack Ticker (`Experience` & `Footer`):** Opposing ScrollTrigger-scrubbed marquee drift with damped scroll-velocity skew (`skewX`) and depth-scaled clipped `RAKA` footer wordmark.
+### Signature Motion & UI Modules
+- **Preloader Curtain (`Preloader`):** `750ms` `#282B1E` opening curtain with `#D2FF00` `RA` monogram stroke draw sweeping smoothly upward (`translate3d(0, -100dvh, 0)`), skipped automatically under `prefers-reduced-motion` or repeated session visits.
+- **Semi-Transparent Frosted Navbar (`Navbar`) & Floating Polaroid Pill (`FloatingQuickPill`):** Fixed single-line header (`backdrop-blur-md` capped strictly to 1 surface) with directional underline wipes (`.dx-dir-link`), Framer Motion `layoutId` active indicator (`#manifesto` maps seamlessly to `Projects`), `ID`/`EN` pill, Dark Olive elliptical visor menu overlay (`fetchpriority="low"` 2x2 thumbnails), plus a Decathlon-style `FloatingQuickPill` fanning out 2 mini polaroids at the top of the page and auto-hiding cleanly over Hero mobile, Projects, Contact, Footer, and open modals.
+- **Full-Typography Hero (`Hero`) & Global Ink Trail (`CustomCursor`):** Single-column type stage with no portrait card. The plain mono role line sits above a monumental `RAKA ALPIANSYAH` headline whose letters ripple in a continuous GSAP sine wave (outer `.hero-wave-char`) and still fire the Decathlon `elastic.out` bounce on hover or tap (inner `.hero-elastic-char`). Line 2 pairs the serif verb with a spring-resizing Acid-Lime sticker ticker cycling 4 real stack words every 2.2s via Framer Motion `AnimatePresence`. `CustomCursor` renders a global quadratic-Bezier tapered Acid-Lime ink trail behind mouse movement across light/dark/accent canvases (halting its rAF loop at rest), while Hero's `<canvas>` maintains an autonomous right-side telemetry sweep clear of headline copy. The `BANDUNG, ID` and `06 LIVE SYSTEMS` stickers hop on a squash-and-stretch CSS loop (`prefers-reduced-motion` compliant), and bottom HUD padding clears the fixed `FloatingQuickPill` cleanly across tablet and desktop viewports.
+- **Editorial Dark-Olive Manifesto (`About`):** Lando stepped `#D2FF00` / `#F2F2EC` rectangular block-wipe reveals across display headlines, double SVG scribble draw, scrubbed `#D2FF00` lead highlight, 4 verified credential count-ups, 2-column bio, and tilted Verified Channels card with `.dx-keycap-btn-dark`.
+- **Track Record, Toolkit, Sticky Collage & Crossed Ribbons (`Experience` + `StickyCollage`):** Desktop (`>= 1024px`) pinned horizontal timeline ending in the Dark Olive signature card featuring Raka's cropped studio portrait (`./raka-portrait.webp`) and neon signature stroke vs mobile sticky scale-back stack, 16-technology Toolkit Inspector, Decathlon `LA COLLAB` sticky typography backdrop behind 9 staggered tilted polaroids scrubbing at independent GSAP parallax speeds (`public/galeri/01.jpg` through `09.jpg` real engineering, campus award, field-testing, mobile, and embedded IoT photographs), and crossed `-2deg`/`+2deg` full-bleed ribbons with velocity skew, hover pause, and offscreen pause.
+- **Dual Split Track & Mobile Sticky Stack (`Capabilities`):** Asymmetric two-column capability switch on `md:`+ (`Systems & Backend` vs `AI & Intelligence`, opposing desktop scrub parallax, central animated `#cap-signal-spine` SVG) paired on mobile with segmented tabs, Framer Motion sticky scale-back cards, and tactile `.dx-keycap-btn` CTA.
+- **Obsidian Works Showcase (`Projects` + `CaseStudyDrawer`):** Enters smoothly from `#F2F2EC` to `#11120E` via `CurvedTransition`, featuring the pinned Desktop Depth-Deck (`100dvh`-fitted with `lenisRef.current.scrollTo` navigation, opaque pre-overlap card reveals, `anticipatePin: 1`, and `fastScrollEnd: true`) and Mobile Sticky Stack showcasing updated visuals (`rehat-showcase.png`, `meeting-ai.jpg`, `agritrace-chain.jpg`, `plantvillage-ai.jpg`, `greenv-platform.jpg`, and `royale-essence.png`) connected to the shared native `<dialog closedby="any">` `CaseStudyDrawer`.
+- **Sticky Curtain Viewfinder (`Process`), Contact Arc (`Contact`), & Perforated Ticket (`Footer`):** Sticky `4:5` / `16:9` viewfinder with scrubbed `clip-path` wipes (no hover/opacity CSS conflict or caption vertical snap) and `#282B1E` phase cards (`lenisRef` navigation); Warm Stone to `#E4F892` bottom glow with 4-card fanned arc separating Framer Motion scroll transforms from CSS hover transitions around the magnetic rotating contact disc and collapsible FormSubmit form; and a full-viewport Acid-Lime frame cradling the Dark-Olive ticket silhouette (`.dx-ticket-mask` + native GPU box-shadow without animated full-screen blur filters or wordmark stroke scaling, plus memoized `BandungClock`), Raka's studio portrait (`./raka-portrait.webp`, `object-[50%_18%]`) over outlined wordmark, `.dx-keycap-btn-dark` `BACK TO TOP`, and clean 1-line copyright bar.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** validate every color pair against WCAG AA before introducing new states or accents.
-- **Do** keep backdrop blur restricted solely to the scrolled navbar (`1` element maximum).
-- **Do** update `ScrollTrigger.refresh()` after font loading or language switches so `KineticThread` and pinned sections align accurately.
+- **Do** keep backdrop blur restricted solely to the semi-transparent navbar (`1` element maximum).
+- **Do** call `ScrollTrigger.refresh()` after font loading or language switches so `KineticThread` and pinned sections align cleanly.
 
 ### Don't:
-- **Don't** add em-dashes (`—`), invented metrics, percentage skill bars, or unverified testimonials.
-- **Don't** animate string `clip-path: inset(... round ...)` shorthands directly in GSAP; drive symmetric inset percentages numerically so Chromium shorthand serialization cannot skew edges.
-- **Don't** render multiple marquees on the page; keep the stack ticker exclusively at the bottom of Experience.
+- **Don't** place white or light-stone text on `#D2FF00` Acid Lime backgrounds.
+- **Don't** add em-dashes, invented metrics, percentage skill bars, or multiple marquees on the page.

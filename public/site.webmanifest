@@ -1,0 +1,25 @@
+{
+  "name": "Raka Alpiansyah | Software & AI Engineer Portfolio",
+  "short_name": "Raka Alpiansyah",
+  "description": "Portofolio resmi Raka Alpiansyah (rakaalpiansyah), Software & AI Engineer di Bandung, Indonesia.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F2F2EC",
+  "theme_color": "#282B1E",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

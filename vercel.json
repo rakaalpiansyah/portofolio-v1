@@ -2,10 +2,16 @@
   "cleanUrls": true,
   "headers": [
     {
-      "source": "/(.*)\\.(json|txt|xml)",
+      "source": "/(.*)\\.(json|webmanifest|txt|xml)",
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/site.webmanifest",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
       ]
     },
     {

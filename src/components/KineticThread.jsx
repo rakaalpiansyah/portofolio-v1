@@ -5,48 +5,68 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Measure an element's resting document coordinates inside wrapperEl,
- * staying accurate even when a section ancestor is currently pinned by GSAP ScrollTrigger.
+ * Measure resting document coordinates inside wrapperEl even when a section or inner stage
+ * is currently position: fixed inside a GSAP ScrollTrigger .pin-spacer.
  */
 function getPinSafeCoords(el, wrapperEl) {
   const wrapperRect = wrapperEl.getBoundingClientRect();
   const elRect = el.getBoundingClientRect();
-  const section = el.closest('section, footer');
-  const pinSpacer = section ? section.closest('.pin-spacer') : null;
+  const pinSpacer = el.closest('.pin-spacer');
 
   let topInWrapper = elRect.top - wrapperRect.top;
 
-  if (section && pinSpacer) {
-    const sectionStyle = window.getComputedStyle(section);
-    if (sectionStyle.position === 'fixed') {
-      const spacerRect = pinSpacer.getBoundingClientRect();
-      const sectionRect = section.getBoundingClientRect();
-      const offsetInsideSection = elRect.top - sectionRect.top;
-      topInWrapper = spacerRect.top - wrapperRect.top + offsetInsideSection;
+  if (pinSpacer) {
+    let cur = el;
+    while (cur && cur !== pinSpacer) {
+      if (window.getComputedStyle(cur).position === 'fixed') {
+        const spacerRect = pinSpacer.getBoundingClientRect();
+        const fixedRect = cur.getBoundingClientRect();
+        topInWrapper = spacerRect.top - wrapperRect.top + (elRect.top - fixedRect.top);
+        break;
+      }
+      cur = cur.parentElement;
     }
   }
 
   return {
     x: elRect.left - wrapperRect.left + elRect.width / 2,
     y: topInWrapper + elRect.height / 2,
-    width: elRect.width,
-    height: elRect.height,
   };
 }
 
-function getPinSafeSectionBounds(sectionEl, wrapperEl) {
+function hasDarkGradient(el) {
+  if (!el || el.hasAttribute('data-canvas-theme')) return false;
+  const bg = el.style?.background || '';
+  return /#282B1E|#11120E|40,\s*43,\s*30|17,\s*18,\s*14/i.test(bg);
+}
+
+function getPinSafeDarkBounds(node, wrapperEl) {
   const wrapperRect = wrapperEl.getBoundingClientRect();
-  const pinSpacer = sectionEl.closest('.pin-spacer');
-  const host = pinSpacer || sectionEl;
+  const host = node.closest('.pin-spacer') || node;
   const hostRect = host.getBoundingClientRect();
 
+  let top = Math.max(0, hostRect.top - wrapperRect.top);
+  let bottom = top + Math.max(0, hostRect.height);
+
+  // Extend across the dark gradient half of adjacent CurvedTransition dividers so ink stays visible
+  if (!node.hasAttribute('data-thread-dark-surface')) {
+    const prevEl = host.previousElementSibling;
+    if (hasDarkGradient(prevEl)) {
+      top = Math.max(0, top - prevEl.getBoundingClientRect().height * 0.56);
+    }
+    const nextEl = host.nextElementSibling;
+    if (hasDarkGradient(nextEl)) {
+      bottom += nextEl.getBoundingClientRect().height * 0.52;
+    }
+  }
+
   return {
-    top: Math.max(0, hostRect.top - wrapperRect.top),
-    height: Math.max(0, hostRect.height),
-    theme: sectionEl.getAttribute('data-canvas-theme') || 'light',
+    top,
+    height: Math.max(0, bottom - top),
   };
 }
 
+// Monotonic cubic Beziers with vertical tangents guarantee y(len) is non-decreasing end to end
 function buildThreadPath(points) {
   if (!points.length) return '';
   if (points.length === 1) {
@@ -54,29 +74,14 @@ function buildThreadPath(points) {
   }
 
   let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-
-  for (let i = 0; i < points.length; i++) {
+  for (let i = 0; i < points.length - 1; i++) {
     const curr = points[i];
     const next = points[i + 1];
+    const dy = next.y - curr.y;
+    const c1y = curr.y + dy * 0.45;
+    const c2y = next.y - dy * 0.45;
 
-    if (curr.loop === 'circle') {
-      const rx = Math.min(Math.max(curr.width * 0.56, 46), 115);
-      const ry = Math.min(Math.max(curr.height * 0.62, 34), 95);
-      d += ` c ${(rx * 0.85).toFixed(1)} ${(-ry * 0.35).toFixed(1)}, ${(rx * 1.05).toFixed(1)} ${(ry * 0.72).toFixed(1)}, 0 ${(ry * 0.88).toFixed(1)}`;
-      d += ` c ${(-rx * 0.95).toFixed(1)} ${(ry * 0.14).toFixed(1)}, ${(-rx * 0.82).toFixed(1)} ${(-ry * 0.95).toFixed(1)}, ${(rx * 0.18).toFixed(1)} ${(-ry * 0.55).toFixed(1)}`;
-    }
-
-    if (next) {
-      const dy = next.y - curr.y;
-      const dx = next.x - curr.x;
-      const sway = Math.abs(dx) < 40 ? (i % 2 === 0 ? 70 : -70) : 0;
-      const c1x = curr.x + dx * 0.18 + sway;
-      const c1y = curr.y + dy * 0.38;
-      const c2x = next.x - dx * 0.18 - sway * 0.5;
-      const c2y = next.y - dy * 0.38;
-
-      d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${next.x.toFixed(1)} ${next.y.toFixed(1)}`;
-    }
+    d += ` C ${curr.x.toFixed(1)} ${c1y.toFixed(1)}, ${next.x.toFixed(1)} ${c2y.toFixed(1)}, ${next.x.toFixed(1)} ${next.y.toFixed(1)}`;
   }
 
   return d;
@@ -87,17 +92,17 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
     width: 1440,
     height: 4000,
     pathData: '',
-    lightBands: [],
     darkBands: [],
+    lightBands: [],
   });
-  const [mobileProgress, setMobileProgress] = useState(0);
 
-  const vermilionPathRef = useRef(null);
-  const whitePathRef = useRef(null);
-  const tipVermilionRef = useRef(null);
-  const tipWhiteRef = useRef(null);
-  const tipRingVermilionRef = useRef(null);
-  const tipRingWhiteRef = useRef(null);
+  const mobileRailFillRef = useRef(null);
+  const darkInkPathRef = useRef(null);
+  const limeInkPathRef = useRef(null);
+  const tipDarkRef = useRef(null);
+  const tipLimeRef = useRef(null);
+  const tipRingDarkRef = useRef(null);
+  const tipRingLimeRef = useRef(null);
 
   useEffect(() => {
     const wrapper = wrapperRef?.current;
@@ -105,6 +110,8 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
 
     let rafMeasure = null;
     let resizeTimer = null;
+    let lastObservedWidth = wrapper.clientWidth;
+    let lastObservedHeight = wrapper.scrollHeight;
 
     const computeGeometry = () => {
       if (!wrapperRef.current || window.innerWidth < 768) return;
@@ -112,36 +119,68 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       const wrap = wrapperRef.current;
       const width = wrap.clientWidth;
       const height = wrap.scrollHeight;
+      lastObservedWidth = width;
+      lastObservedHeight = height;
 
       const anchorNodes = Array.from(wrap.querySelectorAll('[data-thread-anchor]'));
       const points = anchorNodes
         .filter((el) => el.offsetParent !== null)
-        .map((el) => {
-          const coords = getPinSafeCoords(el, wrap);
-          return {
-            ...coords,
-            id: el.getAttribute('data-thread-anchor') || '',
-            loop: el.getAttribute('data-thread-loop') || 'none',
-          };
-        })
+        .map((el) => getPinSafeCoords(el, wrap))
         .sort((a, b) => a.y - b.y);
 
       const pathData = buildThreadPath(points);
 
-      const themeNodes = Array.from(wrap.querySelectorAll('[data-canvas-theme]'));
-      const lightBands = [];
-      const darkBands = [];
+      const darkNodes = Array.from(
+        wrap.querySelectorAll('[data-canvas-theme="dark"], [data-thread-dark-surface="true"]')
+      );
+      const darkBands = darkNodes
+        .map((node) => getPinSafeDarkBounds(node, wrap))
+        .filter((band) => band.height > 0)
+        .sort((a, b) => a.top - b.top);
 
-      themeNodes.forEach((node) => {
-        const bounds = getPinSafeSectionBounds(node, wrap);
-        if (bounds.theme === 'dark' || bounds.theme === 'accent') {
-          darkBands.push(bounds);
+      const mergedDark = [];
+      for (const band of darkBands) {
+        const bTop = Math.max(0, band.top);
+        const bBottom = Math.min(height, band.top + band.height);
+        if (bBottom <= bTop) continue;
+        const prev = mergedDark[mergedDark.length - 1];
+        if (prev && bTop <= prev.top + prev.height + 0.5) {
+          prev.height = Math.max(prev.height, bBottom - prev.top);
         } else {
-          lightBands.push(bounds);
+          mergedDark.push({ top: bTop, height: bBottom - bTop });
         }
-      });
+      }
 
-      setGeometry({ width, height, pathData, lightBands, darkBands });
+      const lightBands = [];
+      let cursor = 0;
+      for (const band of mergedDark) {
+        if (band.top > cursor) {
+          lightBands.push({ top: cursor, height: band.top - cursor });
+        }
+        cursor = Math.max(cursor, band.top + band.height);
+      }
+      if (cursor < height) {
+        lightBands.push({ top: cursor, height: height - cursor });
+      }
+
+      setGeometry((prev) => {
+        const sameBands =
+          prev.darkBands.length === mergedDark.length &&
+          prev.darkBands.every(
+            (b, i) =>
+              Math.abs(b.top - mergedDark[i].top) < 1 &&
+              Math.abs(b.height - mergedDark[i].height) < 1
+          );
+        if (
+          prev.width === width &&
+          Math.abs(prev.height - height) < 1 &&
+          prev.pathData === pathData &&
+          sameBands
+        ) {
+          return prev;
+        }
+        return { width, height, pathData, darkBands: mergedDark, lightBands };
+      });
     };
 
     const scheduleCompute = () => {
@@ -154,11 +193,24 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       resizeTimer = setTimeout(scheduleCompute, 150);
     };
 
+    const handleObservedResize = () => {
+      const wrap = wrapperRef.current;
+      if (!wrap) return;
+      const nextW = wrap.clientWidth;
+      const nextH = wrap.scrollHeight;
+      if (nextW === lastObservedWidth && Math.abs(nextH - lastObservedHeight) <= 24) {
+        return;
+      }
+      lastObservedWidth = nextW;
+      lastObservedHeight = nextH;
+      debouncedResize();
+    };
+
     scheduleCompute();
 
     let resizeObserver = null;
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(debouncedResize);
+      resizeObserver = new ResizeObserver(handleObservedResize);
       resizeObserver.observe(wrapper);
     }
 
@@ -166,6 +218,7 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       document.fonts.ready.then(scheduleCompute);
     }
 
+    window.addEventListener('kx-theme-change', scheduleCompute);
     ScrollTrigger.addEventListener('refresh', scheduleCompute);
     window.addEventListener('resize', debouncedResize);
 
@@ -173,6 +226,7 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       if (rafMeasure) cancelAnimationFrame(rafMeasure);
       clearTimeout(resizeTimer);
       if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener('kx-theme-change', scheduleCompute);
       ScrollTrigger.removeEventListener('refresh', scheduleCompute);
       window.removeEventListener('resize', debouncedResize);
     };
@@ -186,25 +240,70 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
     const isMobile = window.innerWidth < 768;
 
     if (isMobile) {
-      const onScroll = () => {
-        const max = document.documentElement.scrollHeight - window.innerHeight || 1;
-        setMobileProgress(Math.min(1, Math.max(0, window.scrollY / max)));
-      };
-      onScroll();
-      window.addEventListener('scroll', onScroll, { passive: true });
-      return () => window.removeEventListener('scroll', onScroll);
+      const mobileSt = ScrollTrigger.create({
+        trigger: wrapper,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
+          if (mobileRailFillRef.current) {
+            mobileRailFillRef.current.style.transform = `scaleY(${Math.max(0.06, self.progress)})`;
+          }
+        },
+      });
+      return () => mobileSt.kill();
     }
 
-    const pRed = vermilionPathRef.current;
-    const pWhite = whitePathRef.current;
-    if (!pRed || !pWhite || !geometry.pathData) return;
+    const pDark = darkInkPathRef.current;
+    const pLime = limeInkPathRef.current;
+    if (!pDark || !pLime || !geometry.pathData) return;
 
-    const totalLen = pRed.getTotalLength();
+    const totalLen = pDark.getTotalLength();
     if (!totalLen) return;
 
+    if (prefersReducedMotion) {
+      pDark.style.strokeDasharray = 'none';
+      pDark.style.strokeDashoffset = '0';
+      pLime.style.strokeDasharray = 'none';
+      pLime.style.strokeDashoffset = '0';
+      const endPt = pDark.getPointAtLength(totalLen);
+      [tipDarkRef.current, tipLimeRef.current, tipRingDarkRef.current, tipRingLimeRef.current].forEach(
+        (circle) => {
+          if (circle) {
+            circle.setAttribute('cx', endPt.x.toFixed(1));
+            circle.setAttribute('cy', endPt.y.toFixed(1));
+          }
+        }
+      );
+      return;
+    }
+
+    const sampleCount = 320;
+    const samples = [];
+    for (let i = 0; i <= sampleCount; i++) {
+      const l = (totalLen * i) / sampleCount;
+      const pt = pDark.getPointAtLength(l);
+      samples.push({ len: l, x: pt.x, y: pt.y });
+    }
+    const firstY = samples[0].y;
+    const lastY = samples[samples.length - 1].y;
+
+    const pointAtLen = (len) => {
+      const clamped = Math.max(0, Math.min(totalLen, len));
+      const exactIdx = (clamped / totalLen) * sampleCount;
+      const i0 = Math.min(sampleCount, Math.floor(exactIdx));
+      const i1 = Math.min(sampleCount, i0 + 1);
+      const frac = exactIdx - i0;
+      const p0 = samples[i0];
+      const p1 = samples[i1];
+      return {
+        x: p0.x + (p1.x - p0.x) * frac,
+        y: p0.y + (p1.y - p0.y) * frac,
+      };
+    };
+
     const updateTips = (len) => {
-      const pt = pRed.getPointAtLength(Math.max(0, Math.min(totalLen, len)));
-      [tipVermilionRef.current, tipWhiteRef.current, tipRingVermilionRef.current, tipRingWhiteRef.current].forEach(
+      const pt = pointAtLen(len);
+      [tipDarkRef.current, tipLimeRef.current, tipRingDarkRef.current, tipRingLimeRef.current].forEach(
         (circle) => {
           if (circle) {
             circle.setAttribute('cx', pt.x.toFixed(1));
@@ -214,64 +313,76 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       );
     };
 
-    if (prefersReducedMotion) {
-      pRed.style.strokeDasharray = 'none';
-      pRed.style.strokeDashoffset = '0';
-      pWhite.style.strokeDasharray = 'none';
-      pWhite.style.strokeDashoffset = '0';
-      updateTips(totalLen);
-      return;
-    }
+    const lenForTargetY = (targetY) => {
+      if (targetY <= firstY) return 0;
+      if (targetY >= lastY) return totalLen;
 
-    pRed.style.strokeDasharray = `${totalLen}`;
-    pWhite.style.strokeDasharray = `${totalLen}`;
+      let lo = 0;
+      let hi = samples.length - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (samples[mid].y <= targetY) lo = mid;
+        else hi = mid;
+      }
 
-    const initialRatio = 0.04;
-    const setDrawn = (progress) => {
-      const clamped = Math.min(1, Math.max(initialRatio, progress));
-      const offset = totalLen * (1 - clamped);
-      pRed.style.strokeDashoffset = `${offset}`;
-      pWhite.style.strokeDashoffset = `${offset}`;
-      updateTips(totalLen * clamped);
+      const a = samples[lo];
+      const b = samples[hi];
+      const span = b.y - a.y;
+      if (span <= 0.001) return a.len;
+      const frac = (targetY - a.y) / span;
+      return a.len + frac * (b.len - a.len);
     };
 
-    setDrawn(initialRatio);
+    pDark.style.strokeDasharray = `${totalLen}`;
+    pLime.style.strokeDasharray = `${totalLen}`;
+
+    const setDrawnLen = (len) => {
+      const clampedLen = Math.max(0, Math.min(totalLen, len));
+      const offset = Math.max(0, totalLen - clampedLen);
+      pDark.style.strokeDashoffset = `${offset}`;
+      pLime.style.strokeDashoffset = `${offset}`;
+      updateTips(clampedLen);
+    };
+
+    const computeTargetLen = (progress) => {
+      if (window.scrollY <= 4 || progress <= 0.002) return 0;
+      if (progress >= 0.992) return totalLen;
+      const targetY = window.scrollY + window.innerHeight * (0.32 + 0.34 * progress);
+      return lenForTargetY(targetY);
+    };
+
+    const maxScroll = Math.max(1, wrapper.scrollHeight - window.innerHeight);
+    const initialProgress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+    setDrawnLen(computeTargetLen(initialProgress));
 
     const haloProxy = { level: 0 };
     const applyHalo = () => {
-      const rVal = (9 + haloProxy.level * 6).toFixed(2);
+      const rVal = (8 + haloProxy.level * 6).toFixed(2);
       const opVal = (0.35 + haloProxy.level * 0.5).toFixed(2);
-      [tipRingVermilionRef.current, tipRingWhiteRef.current].forEach((ring) => {
+      [tipRingDarkRef.current, tipRingLimeRef.current].forEach((ring) => {
         if (ring) {
           ring.setAttribute('r', rVal);
           ring.setAttribute('opacity', opVal);
         }
       });
     };
+    const quickHalo = gsap.quickTo(haloProxy, 'level', {
+      duration: 0.2,
+      ease: 'power2.out',
+      onUpdate: applyHalo,
+    });
 
     const st = ScrollTrigger.create({
       trigger: wrapper,
       start: 'top top',
       end: 'bottom bottom',
-      scrub: 0.45,
       onUpdate: (self) => {
-        setDrawn(self.progress);
+        setDrawnLen(computeTargetLen(self.progress));
         const velLevel = Math.min(1, Math.abs(self.getVelocity()) / 2400);
-        gsap.to(haloProxy, {
-          level: velLevel,
-          duration: 0.16,
-          overwrite: 'auto',
-          onUpdate: applyHalo,
-        });
+        quickHalo(velLevel);
       },
       onScrubComplete: () => {
-        gsap.to(haloProxy, {
-          level: 0,
-          duration: 0.45,
-          ease: 'power2.out',
-          overwrite: 'auto',
-          onUpdate: applyHalo,
-        });
+        quickHalo(0);
       },
     });
 
@@ -281,13 +392,13 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
     };
   }, [geometry.pathData, wrapperRef]);
 
-  const isLightMobile = activeTheme === 'light' || activeTheme === 'mist';
+  const isDarkMobile = activeTheme === 'dark';
 
   return (
     <>
-      {/* Desktop Continuous Dual-Clipped SVG Thread */}
+      {/* Desktop Continuous Zero-Gap Dual-Masked SVG Thread */}
       <div
-        className="hidden md:block absolute inset-0 pointer-events-none z-20 overflow-hidden"
+        className="hidden md:block absolute inset-0 pointer-events-none z-[11] overflow-hidden"
         aria-hidden="true"
       >
         {geometry.pathData && (
@@ -299,58 +410,86 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
             className="block w-full h-full"
           >
             <defs>
-              <clipPath id="kx-thread-clip-light">
+              <clipPath id="kx-thread-clip-light" clipPathUnits="userSpaceOnUse">
                 {geometry.lightBands.map((b, idx) => (
-                  <rect key={idx} x="0" y={b.top} width={geometry.width} height={b.height + 2} />
+                  <rect
+                    key={idx}
+                    x="0"
+                    y={b.top}
+                    width={geometry.width}
+                    height={b.height}
+                  />
                 ))}
               </clipPath>
-              <clipPath id="kx-thread-clip-dark">
+              <clipPath id="kx-thread-clip-dark" clipPathUnits="userSpaceOnUse">
                 {geometry.darkBands.map((b, idx) => (
-                  <rect key={idx} x="0" y={b.top} width={geometry.width} height={b.height + 2} />
+                  <rect
+                    key={idx}
+                    x="0"
+                    y={b.top}
+                    width={geometry.width}
+                    height={b.height}
+                  />
                 ))}
               </clipPath>
             </defs>
 
-            {/* Vermilion stroke over light and mist canvases */}
+            {/* Dark Olive ink over Warm Stone and Acid Lime zones */}
             <g clipPath="url(#kx-thread-clip-light)">
               <path
-                ref={vermilionPathRef}
                 d={geometry.pathData}
-                stroke="#C92A1D"
+                stroke="#282B1E"
+                strokeWidth="1"
+                strokeDasharray="3 7"
+                strokeLinecap="round"
+                opacity="0.18"
+              />
+              <path
+                ref={darkInkPathRef}
+                d={geometry.pathData}
+                stroke="#282B1E"
                 strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.88"
+                opacity="0.8"
               />
               <circle
-                ref={tipRingVermilionRef}
-                r="9"
-                stroke="#C92A1D"
+                ref={tipRingDarkRef}
+                r="8"
+                stroke="#282B1E"
                 strokeWidth="1.25"
                 opacity="0.35"
               />
-              <circle ref={tipVermilionRef} r="3.5" fill="#C92A1D" />
+              <circle ref={tipDarkRef} r="3.5" fill="#282B1E" />
             </g>
 
-            {/* White stroke over dark and vermilion canvases */}
+            {/* Acid Lime ink over Deep Olive and Obsidian surfaces */}
             <g clipPath="url(#kx-thread-clip-dark)">
               <path
-                ref={whitePathRef}
                 d={geometry.pathData}
-                stroke="#FFFFFF"
+                stroke="#D2FF00"
+                strokeWidth="1"
+                strokeDasharray="3 7"
+                strokeLinecap="round"
+                opacity="0.22"
+              />
+              <path
+                ref={limeInkPathRef}
+                d={geometry.pathData}
+                stroke="#D2FF00"
                 strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.85"
+                opacity="0.92"
               />
               <circle
-                ref={tipRingWhiteRef}
-                r="9"
-                stroke="#FFFFFF"
+                ref={tipRingLimeRef}
+                r="8"
+                stroke="#D2FF00"
                 strokeWidth="1.25"
                 opacity="0.35"
               />
-              <circle ref={tipWhiteRef} r="3.5" fill="#FFFFFF" />
+              <circle ref={tipLimeRef} r="3.5" fill="#D2FF00" />
             </g>
           </svg>
         )}
@@ -360,16 +499,17 @@ export default function KineticThread({ wrapperRef, activeTheme, lang }) {
       <div
         className="md:hidden fixed right-1 top-20 bottom-6 w-[2px] pointer-events-none z-30 rounded-full overflow-hidden"
         style={{
-          backgroundColor: isLightMobile ? 'rgba(11, 14, 26, 0.1)' : 'rgba(255, 255, 255, 0.16)',
+          backgroundColor: isDarkMobile ? 'rgba(210, 255, 0, 0.18)' : 'rgba(40, 43, 30, 0.14)',
         }}
         aria-hidden="true"
       >
         <div
+          ref={mobileRailFillRef}
           className="w-full origin-top transition-colors duration-200 rounded-full"
           style={{
             height: '100%',
-            transform: `scaleY(${Math.max(0.06, mobileProgress)})`,
-            backgroundColor: isLightMobile ? '#C92A1D' : '#FFFFFF',
+            transform: 'scaleY(0.06)',
+            backgroundColor: isDarkMobile ? '#D2FF00' : '#282B1E',
           }}
         />
       </div>

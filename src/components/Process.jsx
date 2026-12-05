@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLanguage } from '../context/LanguageContext';
+import { useScrollControl } from '../context/ScrollControlContext';
+import ContourField from './ContourField';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -11,10 +13,10 @@ export default function Process() {
   const spineRef = useRef(null);
   const stepCardRefs = useRef([]);
   const monitorImgRefs = useRef([]);
-  const monitorCaptionRef = useRef(null);
   const manualLockUntilRef = useRef(0);
   const [activeStep, setActiveStep] = useState(0);
   const { t } = useLanguage();
+  const { lenisRef } = useScrollControl();
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -36,7 +38,7 @@ export default function Process() {
             scrollTrigger: {
               trigger: section,
               start: 'top 84%',
-              toggleActions: 'play none none reverse',
+              once: true,
             },
           }
         );
@@ -52,12 +54,12 @@ export default function Process() {
             scrollTrigger: {
               trigger: section,
               start: 'top 82%',
-              toggleActions: 'play none none reverse',
+              once: true,
             },
           }
         );
 
-        // Continuous Vermilion vertical spine tracking phase list progress
+        // Continuous Olive vertical spine tracking phase list progress
         if (spineRef.current && phaseListRef.current) {
           gsap.fromTo(
             spineRef.current,
@@ -69,7 +71,7 @@ export default function Process() {
                 trigger: phaseListRef.current,
                 start: 'top 65%',
                 end: 'bottom 45%',
-                scrub: 0.4,
+                scrub: true,
               },
             }
           );
@@ -80,8 +82,8 @@ export default function Process() {
         if (!card) return;
         ScrollTrigger.create({
           trigger: card,
-          start: 'top 62%',
-          end: 'bottom 46%',
+          start: 'top 52%',
+          end: 'bottom 52%',
           onEnter: () => {
             if (Date.now() < manualLockUntilRef.current) return;
             setActiveStep(idx);
@@ -99,18 +101,18 @@ export default function Process() {
       mm = gsap.matchMedia();
       mm.add('(min-width: 1024px)', () => {
         stepCardRefs.current.forEach((card, idx) => {
-          if (!card || idx === 0) return;
           const imgEl = monitorImgRefs.current[idx];
           if (!imgEl) return;
+          gsap.set(imgEl, {
+            clipPath: idx === 0 ? 'inset(0% 0% 0% 0%)' : 'inset(100% 0% 0% 0%)',
+          });
+          if (!card || idx === 0) return;
 
           const proxy = { p: 0 };
           const applyWipe = (p) => {
             const insetTop = ((1 - p) * 100).toFixed(2);
-            const scaleVal = (1.12 - p * 0.12).toFixed(4);
             imgEl.style.clipPath = `inset(${insetTop}% 0% 0% 0%)`;
-            imgEl.style.transform = `scale(${scaleVal})`;
           };
-          applyWipe(0);
 
           gsap.to(proxy, {
             p: 1,
@@ -120,7 +122,7 @@ export default function Process() {
               trigger: card,
               start: 'top 80%',
               end: 'top 30%',
-              scrub: 0.45,
+              scrub: true,
             },
           });
         });
@@ -129,9 +131,36 @@ export default function Process() {
           monitorImgRefs.current.forEach((el, idx) => {
             if (el && idx > 0) {
               el.style.clipPath = '';
-              el.style.transform = '';
             }
           });
+        };
+      });
+
+      mm.add('(max-width: 1023px)', () => {
+        stepCardRefs.current.forEach((card) => {
+          if (!card) return;
+          gsap.fromTo(
+            card,
+            { y: 22, scale: 0.97, opacity: 0 },
+            {
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              duration: 0.58,
+              ease: 'power4.out',
+              clearProps: 'transform,opacity',
+              scrollTrigger: {
+                trigger: card,
+                start: 'top 92%',
+                once: true,
+              },
+            }
+          );
+        });
+
+        return () => {
+          const targets = stepCardRefs.current.filter(Boolean);
+          if (targets.length) gsap.set(targets, { clearProps: 'transform,opacity' });
         };
       });
     }
@@ -141,23 +170,11 @@ export default function Process() {
       monitorImgRefs.current.forEach((el, idx) => {
         if (el && idx > 0) {
           el.style.clipPath = '';
-          el.style.transform = '';
         }
       });
       ctx.revert();
     };
   }, []);
-
-  useEffect(() => {
-    if (!monitorCaptionRef.current) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    gsap.fromTo(
-      monitorCaptionRef.current,
-      { opacity: 0.3, y: 10 },
-      { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out', overwrite: 'auto' }
-    );
-  }, [activeStep]);
 
   const handleCardSelect = (idx) => {
     manualLockUntilRef.current = Date.now() + 800;
@@ -165,7 +182,11 @@ export default function Process() {
     if (window.innerWidth >= 1024) {
       const card = stepCardRefs.current[idx];
       if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (lenisRef?.current) {
+          lenisRef.current.scrollTo(card, { offset: -120, duration: 0.8 });
+        } else {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
     }
   };
@@ -181,29 +202,42 @@ export default function Process() {
       id="process"
       ref={sectionRef}
       data-canvas-theme="light"
-      className="relative isolate w-full bg-white text-[#0B0E1A] py-20 md:py-28 px-4 sm:px-8 border-t border-[#0B0E1A]/10"
+      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] py-20 md:py-28 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-x-clip"
     >
-      <div className="max-w-[1440px] mx-auto space-y-12 md:space-y-16">
+      <ContourField variant="stone" />
+
+      <div
+        data-thread-anchor="process-top"
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute left-4 top-24 w-2 h-2"
+      />
+      <div
+        data-thread-anchor="process-bottom"
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute left-4 bottom-12 w-2 h-2"
+      />
+
+      <div className="relative z-10 max-w-[1440px] mx-auto space-y-12 md:space-y-16">
         {/* Header */}
         <div className="max-w-3xl">
-          <h2 className="kx-display text-[clamp(2.8rem,6.2vw,5.25rem)] leading-[0.86] text-[#0B0E1A] mb-4">
+          <h2 className="kx-display text-[clamp(2.8rem,6.2vw,5.25rem)] leading-[0.86] text-[#11120E] mb-4">
             <span className="block overflow-hidden pb-[0.04em]">
               <span className="process-line-inner block">{t.process.headingLine1}</span>
             </span>
-            <span className="block overflow-hidden pb-[0.04em] text-[#C92A1D]">
-              <span className="process-line-inner block">{t.process.headingLine2}</span>
+            <span className="block overflow-hidden pb-[0.06em] text-[#282B1E]">
+              <span className="process-line-inner ln-serif italic block">{t.process.headingLine2}</span>
             </span>
           </h2>
-          <p className="process-subtext text-sm sm:text-base text-[#4A5068] max-w-[54ch] leading-relaxed">
+          <p className="process-subtext text-sm sm:text-base text-[#4B4E3E] max-w-[54ch] leading-relaxed">
             {t.process.subtext}
           </p>
         </div>
 
         {/* 12-Column Sticky Monitor + Ordered Engineering Steps */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Left 5 Columns: Sticky Viewfinder Monitor (sticky below header on mobile/tablet too) */}
-          <div className="lg:col-span-5 sticky top-[68px] lg:top-[14vh] z-20 bg-white/95 pt-1 pb-3 -mx-1 px-1 lg:bg-transparent lg:p-0 lg:m-0">
-            <div className="relative w-full aspect-[16/9] sm:aspect-[16/10] lg:aspect-[4/5] rounded-2xl bg-[#080A12] overflow-hidden border border-[#0B0E1A]/15">
+          {/* Left 5 Columns: Sticky Viewfinder Monitor (opaque stone backing prevents underlying card bleed on mobile) */}
+          <div className="lg:col-span-5 sticky top-16 lg:top-[14vh] z-20 bg-[#F2F2EC] pt-1 pb-3 -mx-1 px-1 border-b border-[#282B1E]/15 lg:border-b-0 lg:bg-transparent lg:p-0 lg:m-0">
+            <div className="relative w-full aspect-[16/9] sm:aspect-[16/10] lg:aspect-[4/5] max-h-[195px] sm:max-h-[245px] lg:max-h-none rounded-2xl bg-[#11120E] overflow-hidden border border-[#282B1E]/20">
               {steps.map((step, idx) => (
                 <img
                   key={step.num}
@@ -213,37 +247,33 @@ export default function Process() {
                   src={step.image}
                   alt={step.title}
                   decoding="async"
-                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 lg:transition-none ${
                     idx === activeStep
                       ? 'opacity-100'
                       : prefersReduced
                       ? 'opacity-0'
                       : 'opacity-0 lg:opacity-100'
                   }`}
-                  style={{
-                    zIndex: idx + 1,
-                    clipPath: idx === 0 ? 'inset(0% 0% 0% 0%)' : undefined,
-                  }}
+                  style={{ zIndex: idx + 1 }}
                 />
               ))}
 
-              {/* Scrim & Scanlines */}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#080A12] via-[#080A12]/25 to-[#080A12]/65 z-10 pointer-events-none" />
-              <div className="kx-scan absolute inset-0 z-10 pointer-events-none opacity-45" />
+              {/* Scrim */}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#11120E] via-[#11120E]/25 to-[#11120E]/65 z-10 pointer-events-none" />
 
               {/* Viewfinder Corner Brackets */}
-              <div className="absolute top-4 left-4 w-4 h-4 border-t-2 border-l-2 border-white/80 z-20 pointer-events-none" />
-              <div className="absolute top-4 right-4 w-4 h-4 border-t-2 border-r-2 border-white/80 z-20 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 w-4 h-4 border-b-2 border-l-2 border-white/80 z-20 pointer-events-none" />
-              <div className="absolute bottom-4 right-4 w-4 h-4 border-b-2 border-r-2 border-white/80 z-20 pointer-events-none" />
+              <div className="absolute top-4 left-4 w-4 h-4 border-t-2 border-l-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
+              <div className="absolute top-4 right-4 w-4 h-4 border-t-2 border-r-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
+              <div className="absolute bottom-4 left-4 w-4 h-4 border-b-2 border-l-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
+              <div className="absolute bottom-4 right-4 w-4 h-4 border-b-2 border-r-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
 
               {/* Bottom Stage Caption + 4-Segment Progress Bar */}
               <div className="absolute bottom-6 inset-x-7 z-20 space-y-4">
-                <div ref={monitorCaptionRef}>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5B4D] mb-1">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#D2FF00] mb-1">
                     {currentStep.tag}
                   </p>
-                  <h3 className="kx-display text-3xl sm:text-4xl text-white leading-none">
+                  <h3 className="kx-display text-3xl sm:text-4xl text-[#F2F2EC] leading-none">
                     {currentStep.title}
                   </h3>
                 </div>
@@ -253,7 +283,7 @@ export default function Process() {
                     <span
                       key={s.num}
                       className={`h-1 rounded-full transition-colors duration-300 ${
-                        idx <= activeStep ? 'bg-[#FF5B4D]' : 'bg-white/25'
+                        idx <= activeStep ? 'bg-[#D2FF00]' : 'bg-[#F2F2EC]/25'
                       }`}
                     />
                   ))}
@@ -265,10 +295,10 @@ export default function Process() {
           {/* Right 7 Columns: Continuous Vertical Spine + 4 Engineering Phase Cards */}
           <div ref={phaseListRef} className="lg:col-span-7 relative sm:pl-7">
             <div
-              className="hidden sm:block absolute left-0 top-2 bottom-2 w-0.5 bg-[#0B0E1A]/10 rounded-full overflow-hidden"
+              className="hidden sm:block absolute left-0 top-2 bottom-2 w-0.5 bg-[#282B1E]/15 rounded-full overflow-hidden"
               aria-hidden="true"
             >
-              <div ref={spineRef} className="w-full h-full bg-[#C92A1D] origin-top" />
+              <div ref={spineRef} className="w-full h-full bg-[#282B1E] origin-top" />
             </div>
 
             <ol className="space-y-5">
@@ -280,44 +310,67 @@ export default function Process() {
                     ref={(el) => {
                       stepCardRefs.current[idx] = el;
                     }}
-                    data-thread-anchor={idx === 1 ? 'process-steps' : undefined}
-                    data-thread-loop={idx === 1 ? 'circle' : undefined}
                   >
                     <button
                       type="button"
                       onClick={() => handleCardSelect(idx)}
                       aria-pressed={isActive}
-                      className={`relative w-full text-left p-6 sm:p-8 rounded-2xl border transition-colors duration-200 overflow-hidden ${
+                      className={`relative w-full text-left p-6 sm:p-8 rounded-2xl border overflow-hidden transition-colors duration-200 ${
                         isActive
-                          ? 'bg-[#F5F4F0] border-[#C92A1D]'
-                          : 'bg-white border-[#0B0E1A]/12 hover:border-[#0B0E1A]/35'
+                          ? 'bg-[#282B1E] text-[#F2F2EC] border-[#282B1E]'
+                          : 'bg-white text-[#11120E] border-[#282B1E]/15 hover:border-[#282B1E]/40'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <span className="font-mono text-xs font-semibold text-[#4A5068]">
+                        <span
+                          className={`font-mono text-xs font-semibold ${
+                            isActive ? 'text-[#B6BAAB]' : 'text-[#4B4E3E]'
+                          }`}
+                        >
                           {step.num} /
                         </span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.08em] px-3 py-1 rounded-full border border-[#0B0E1A]/15 bg-white text-[#0B0E1A]">
+                        <span
+                          className={`font-mono text-[11px] uppercase tracking-[0.08em] px-3 py-1 rounded-full border ${
+                            isActive
+                              ? 'border-[#D2FF00] bg-[#D2FF00] text-[#11120E] font-semibold'
+                              : 'border-[#282B1E]/20 bg-[#F2F2EC] text-[#282B1E]'
+                          }`}
+                        >
                           {step.tag}
                         </span>
                       </div>
 
                       <h3
-                        className={`kx-display text-3xl sm:text-4xl leading-none mb-3 transition-colors ${
-                          isActive ? 'text-[#C92A1D]' : 'text-[#0B0E1A]'
+                        className={`kx-display text-3xl sm:text-4xl leading-none mb-3 ${
+                          isActive ? 'text-[#D2FF00]' : 'text-[#11120E]'
                         }`}
                       >
                         {step.title}
                       </h3>
 
-                      <p className="text-sm sm:text-base text-[#4A5068] leading-relaxed max-w-[60ch] mb-4">
+                      <p
+                        className={`text-sm sm:text-base leading-relaxed max-w-[60ch] mb-4 ${
+                          isActive ? 'text-[#F2F2EC]/90' : 'text-[#4B4E3E]'
+                        }`}
+                      >
                         {step.desc}
                       </p>
 
-                      <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.06em] text-[#0B0E1A]">
-                        <span className="w-2 h-2 rounded-full bg-[#C92A1D] shrink-0" aria-hidden="true" />
+                      <div
+                        className={`inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.06em] ${
+                          isActive ? 'text-[#F2F2EC]' : 'text-[#11120E]'
+                        }`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            isActive ? 'bg-[#D2FF00]' : 'bg-[#282B1E]'
+                          }`}
+                          aria-hidden="true"
+                        />
                         <span className="font-semibold">{t.process.deliverableLabel}</span>
-                        <span className="text-[#4A5068]">{step.deliverable}</span>
+                        <span className={isActive ? 'text-[#B6BAAB]' : 'text-[#4B4E3E]'}>
+                          {step.deliverable}
+                        </span>
                       </div>
                     </button>
                   </li>

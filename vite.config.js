@@ -9,8 +9,11 @@ function agenticAndSeoStaticPlugin() {
       const urlPath = (req.url || '').split('?')[0];
 
       // Add CORS headers for agentic & SEO discovery files
-      if (/\.(json|txt|xml)$/i.test(urlPath) || urlPath.startsWith('/.well-known/')) {
+      if (/\.(json|webmanifest|txt|xml)$/i.test(urlPath) || urlPath.startsWith('/.well-known/')) {
         res.setHeader('Access-Control-Allow-Origin', '*');
+        if (urlPath.endsWith('.webmanifest')) {
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        }
 
         const publicFile = path.join(process.cwd(), 'public', urlPath);
         if (!fs.existsSync(publicFile)) {

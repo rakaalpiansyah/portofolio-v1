@@ -1,8 +1,8 @@
 # Raka Alpiansyah (rakaalpiansyah) - Software & AI Engineer Portfolio
 
-> Official engineering portfolio of Raka Alpiansyah (handles: rakaalpiansyah, @vcols_), an Informatics Engineering Software & AI Engineer based in Bandung, Indonesia, specializing in backend systems (Laravel 11, FastAPI, REST APIs), AI/ML engineering (Whisper AI, TensorFlow, Computer Vision), consortium blockchain (Hyperledger Fabric), and cross-platform Flutter mobile applications.
+> Official engineering portfolio of Raka Alpiansyah (handles: rakaalpiansyah, @vcols_), an Informatics Engineering Software & AI Engineer based in Bandung, Indonesia, specializing in backend systems (Laravel 11, FastAPI, REST APIs), AI/ML engineering (Whisper AI, TensorFlow Lite, Computer Vision), consortium blockchain (Hyperledger Fabric), and cross-platform Flutter mobile applications.
 
-Raka Alpiansyah builds backend architectures, AI inference pipelines, and full-stack web and mobile products. Official social profiles: LinkedIn `in/rakaalpiansyah`, GitHub `@rakaalpiansyah`, and Instagram `@vcols_`.
+Raka Alpiansyah builds backend architectures, AI inference pipelines, embedded IoT prototypes, and full-stack web and mobile products. Official social profiles: LinkedIn `in/rakaalpiansyah`, GitHub `@rakaalpiansyah`, and Instagram `@vcols_`.
 
 ## Official Identity & Verified Social Profiles
 
@@ -11,24 +11,30 @@ Raka Alpiansyah builds backend architectures, AI inference pipelines, and full-s
 - [Instagram: Raka Alpiansyah (@vcols_)](https://www.instagram.com/vcols_/): Official personal Instagram account (@vcols_).
 - [Official Portfolio Website](https://rakaalpiansyah.site/): Canonical personal website and architectural case studies.
 
+## Awards & Academic Honors
+
+- 1st Place National LKTI MIPA SDGs 2024 at Universitas Jambi (GreenV Smart Waste Platform).
+- Mahasiswa Berprestasi Teknik Informatika 2025.
+- Industry certifications across Cisco CCNA, Oracle SQL, and Cloud Engineering.
+
 ## Portfolio Sections
 
 - [Hero & Overview](https://rakaalpiansyah.site/#hero): Introduction to Raka Alpiansyah, Software & AI Engineer in Bandung, Indonesia.
-- [About & Credentials](https://rakaalpiansyah.site/#about): 1st Place National LKTI MIPA SDGs 2024 at Universitas Jambi, 6 shipped projects, 3 industry roles, and Cisco CCNA, Oracle SQL & Cloud certifications.
-- [Featured Engineering Projects](https://rakaalpiansyah.site/#projects): Case studies of 6 production software, AI, blockchain, and mobile systems.
-- [Engineering Capabilities](https://rakaalpiansyah.site/#capabilities): Six engineering disciplines covering Backend & REST API, AI & Speech Services, Computer Vision & Edge, Flutter Mobile, Hyperledger Fabric Blockchain, and Modern Web & Infrastructure.
-- [Architecture Manifesto](https://rakaalpiansyah.site/#manifesto): Interactive 3D Monolithic Tensor Core visualization representing modular backend and AI engineering architecture.
+- [About & Credentials](https://rakaalpiansyah.site/#about): National competition awards, 6 shipped projects, 3 industry roles, and verified engineering credentials.
+- [Experience, Toolkit & Field Gallery](https://rakaalpiansyah.site/#experience): Industry work at Sonasoft IT Services LLC, PT. Royale Essence Indonesia, and PT POS Indonesia (Persero), 16-technology matrix, and 9 real engineering & field documentation photographs.
+- [Engineering Capabilities](https://rakaalpiansyah.site/#capabilities): Six engineering disciplines split across Systems & Backend and AI & Intelligence.
+- [Featured Engineering Projects](https://rakaalpiansyah.site/#projects): Case studies of 6 production software, AI, blockchain, e-commerce, and mobile systems.
 - [Engineering Process](https://rakaalpiansyah.site/#process): Four-stage delivery workflow covering data schema, backend and AI pipelines, web/mobile UI, and containerized deployment.
-- [Experience & Technical Toolkit](https://rakaalpiansyah.site/#experience): Industry work at Sonasoft IT Services LLC, PT. Royale Essence Indonesia, and PT POS Indonesia (Persero), plus a 16-technology engineering matrix (Linux, Docker, Git & GitHub, Cisco CCNA, Laravel, PHP, MySQL, Oracle SQL, Flutter, Dart, React, TypeScript, Java, JavaScript, REST APIs, Python & AI).
 - [Contact & Collaboration](https://rakaalpiansyah.site/#contact): Direct communication channels (`rakaalpiansyah@gmail.com`) for backend, AI, and mobile engineering roles.
 
 ## Featured Engineering Projects
 
-- [Rehat - Mental Productivity App](https://github.com/rakaalpiansyah/rehat-app): Cross-platform Flutter & Dart mobile application published on Google Play Store for focus sessions and scheduled mental break intervals.
+- [Rehat - Mental Productivity App](https://play.google.com/store/apps/details?id=com.rakaalpiansyah.rehat_app): Cross-platform Flutter & Dart mobile application published on Google Play Store for focus sessions and scheduled mental break intervals ([GitHub](https://github.com/rakaalpiansyah/rehat-app)).
 - [Meeting AI Backend - Whisper Speech Diarization](https://github.com/rakaalpiansyah/Meeting-AI-Backend): Python 3.11 & FastAPI microservice powered by Whisper AI and PyTorch for automated meeting transcription, speaker diarization, and structured summaries.
 - [AgriTraceChain - Supply Chain Ledger](https://github.com/rakaalpiansyah/agritraceChain): 5-organization Hyperledger Fabric consortium blockchain network with 4 chaincode smart contracts and Hyperledger Caliper benchmarking.
 - [PlantVillage AI - Leaf Disease Detection CNN](https://github.com/rakaalpiansyah/plantvillage-disease-detection): 4-block custom Convolutional Neural Network achieving 97.12% test accuracy and quantized to TensorFlow Lite for ~6ms CPU inference.
 - [GreenV - Smart Waste Management Platform](https://github.com/rakaalpiansyah/web-GreenV): 1st Place National LKTI MIPA SDGs 2024 winner (Universitas Jambi) built with Laravel for recycling conversion tracking and Eco Points.
+- [Rumah Wangi Ara - PT. Royale Essence Indonesia](https://www.rumahwangiara.com): Production e-commerce backend built with Laravel 11, automated KiriminAja multi-courier shipping orchestration, payment gateway webhooks, and WhatsApp notifications.
 
 ## Optional
 

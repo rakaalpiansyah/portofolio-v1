@@ -1,200 +1,292 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, ArrowUpRight, Play } from '@phosphor-icons/react';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { ArrowDown } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import useScrambleText from '../hooks/useScrambleText';
+import ContourField from './ContourField';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const HERO_REEL_PLATES = [
-  './projects/meeting-ai.png',
-  './projects/agritrace-chain.png',
-  './projects/plantvillage-ai.png',
-  './projects/greenv-platform.png',
-  './projects/royale-essence.png',
-];
+const REHAT_PLAY_URL =
+  'https://play.google.com/store/apps/details?id=com.rakaalpiansyah.rehat_app&pcampaignid=web_share';
 
-function AnimatedWords({ text, className = '' }) {
+function ElasticHeadline({ text, className = '' }) {
+  const triggerElastic = (e) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = e.currentTarget;
+    if (el.dataset.bouncing === '1') return;
+    el.dataset.bouncing = '1';
+
+    const dir = Math.random() > 0.5 ? -1 : 1;
+    gsap
+      .timeline({
+        onComplete: () => {
+          el.dataset.bouncing = '';
+          gsap.set(el, { clearProps: 'transform' });
+        },
+      })
+      .to(el, { y: dir * 22, scaleY: 1.16, duration: 0.16, ease: 'power2.out' })
+      .to(el, { y: 0, scaleY: 1, duration: 1.05, ease: 'elastic.out(1.1, 0.3)' });
+  };
+
   return (
-    <span className={className} aria-label={text}>
-      {text.split(' ').map((word, wIdx) => (
-        <span key={wIdx} className="inline-block whitespace-nowrap mr-[0.18em] last:mr-0">
-          {word.split('').map((char, cIdx) => (
-            <span
-              key={cIdx}
-              aria-hidden="true"
-              className="inline-block transition-transform duration-200 ease-out hover:-translate-y-1.5 hover:-rotate-3"
-            >
-              {char}
-            </span>
-          ))}
-        </span>
+    <span className={className}>
+      {text.split(' ').map((word, wIdx, arr) => (
+        <React.Fragment key={wIdx}>
+          <span className="inline-block whitespace-nowrap mr-[0.18em] last:mr-0">
+            {word.split('').map((char, cIdx) => (
+              // Outer span carries the idle wave, inner span the hover bounce, so the two tweens never share a transform
+              <span key={cIdx} className="hero-wave-char inline-block will-change-transform">
+                <span
+                  onMouseEnter={triggerElastic}
+                  onPointerDown={triggerElastic}
+                  className="hero-elastic-char inline-block cursor-pointer will-change-transform"
+                >
+                  {char}
+                </span>
+              </span>
+            ))}
+          </span>
+          {wIdx < arr.length - 1 ? <span className="sr-only"> </span> : null}
+        </React.Fragment>
       ))}
     </span>
   );
 }
 
-export default function Hero({ onNavigate }) {
+export default function Hero({ onNavigate, ready = true }) {
   const heroRef = useRef(null);
-  const pillRef = useRef(null);
-  const primaryCtaRef = useRef(null);
-  const isHeroVisibleRef = useRef(true);
-  const isPillPausedRef = useRef(false);
-  const magneticResetRef = useRef(null);
-  const magneticMoveRef = useRef(null);
+  const scrimRef = useRef(null);
+  const inkRef = useRef(null);
+  const visibleRef = useRef(true);
 
   const { t } = useLanguage();
-  const [plateIdx, setPlateIdx] = useState(0);
+  const prefersReduced = Boolean(useReducedMotion());
+  const [wordIdx, setWordIdx] = useState(0);
+
+  const words = t.hero.rotatingWords || [];
+  const activeWord = words[wordIdx % Math.max(1, words.length)] || '';
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const leftStickerY = useTransform(scrollYProgress, [0, 1], [0, -48]);
+  const leftStickerRot = useTransform(scrollYProgress, [0, 1], [-5, -11]);
+  const rightStickerY = useTransform(scrollYProgress, [0, 1], [0, -76]);
+  const rightStickerRot = useTransform(scrollYProgress, [0, 1], [4, 10]);
+  const stageY = useTransform(scrollYProgress, [0, 1], [0, 72]);
 
   const { displayText: scrambledRole, ref: roleRef } = useScrambleText(t.hero.roleScramble, {
     triggerOnView: false,
-    duration: 850,
+    duration: 820,
   });
 
-  // Cycle the kinetic pill reel plates only when Hero is visible and the pill is not hovered/focused
   useEffect(() => {
-    const heroEl = heroRef.current;
-    if (!heroEl) return;
-
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
-
-    const observer = new IntersectionObserver(
+    const hero = heroRef.current;
+    if (!hero || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
       (entries) => {
-        isHeroVisibleRef.current = entries[0].isIntersecting;
+        visibleRef.current = entries[0].isIntersecting;
       },
       { threshold: 0.05 }
     );
-    observer.observe(heroEl);
-
-    const plateTimer = setInterval(() => {
-      if (isHeroVisibleRef.current && !isPillPausedRef.current) {
-        setPlateIdx((prev) => (prev + 1) % HERO_REEL_PLATES.length);
-      }
-    }, 2400);
-
-    return () => {
-      observer.disconnect();
-      clearInterval(plateTimer);
-    };
+    obs.observe(hero);
+    return () => obs.disconnect();
   }, []);
+
+  // Rotating word ticker
+  useEffect(() => {
+    if (prefersReduced || words.length < 2) return;
+    const id = setInterval(() => {
+      if (!visibleRef.current || document.hidden) return;
+      setWordIdx((prev) => (prev + 1) % words.length);
+    }, 2200);
+    return () => clearInterval(id);
+  }, [prefersReduced, words.length]);
 
   useEffect(() => {
-    if (!heroRef.current) return;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    setWordIdx(0);
+  }, [t]);
 
-    const ctx = gsap.context(() => {
-      const applyPillClip = (p) => {
-        if (!pillRef.current) return;
-        const insetX = (42 * (1 - p)).toFixed(2);
-        pillRef.current.style.clipPath = `inset(0% ${insetX}% 0% ${insetX}% round 9999px)`;
-      };
+  // Autonomous right-side telemetry ink ribbon (keeps left H1 clear while CustomCursor handles global mouse ink)
+  useEffect(() => {
+    const hero = heroRef.current;
+    const canvas = inkRef.current;
+    if (!hero || !canvas) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-      const pillProxy = { p: 0 };
-      applyPillClip(0);
+    let width = 1;
+    let height = 1;
+    let dpr = 1;
+    const points = [];
+    let lastTouchMs = -10000;
+    let animId = null;
+    const startMs = performance.now();
 
-      const tl = gsap.timeline({ delay: 0.12 });
+    const syncSize = () => {
+      width = Math.max(1, hero.clientWidth);
+      height = Math.max(1, hero.clientHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    };
+    syncSize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
+    if (ro) ro.observe(hero);
 
-      tl.fromTo(
-        '.hero-top-strip',
-        { y: -16, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.75, ease: 'power3.out' },
-        0
-      )
-        .fromTo(
-          '.hero-line-inner',
-          { yPercent: 108 },
-          {
-            yPercent: 0,
-            duration: 1.05,
-            stagger: 0.12,
-            ease: 'power4.out',
-            clearProps: 'transform',
-          },
-          0.08
-        )
-        .to(
-          pillProxy,
-          {
-            p: 1,
-            duration: 1.0,
-            ease: 'power4.out',
-            onUpdate: () => applyPillClip(pillProxy.p),
-          },
-          0.16
-        )
-        .fromTo(
-          pillRef.current,
-          { scale: 0.88 },
-          { scale: 1, duration: 1.0, ease: 'power4.out', clearProps: 'transform' },
-          0.16
-        )
-        .fromTo(
-          '.hero-bottom-item',
-          { y: 28, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.85,
-            stagger: 0.08,
-            ease: 'power3.out',
-            clearProps: 'transform',
-          },
-          '-=0.45'
+    const pushPoint = (x, y, life) => {
+      const last = points[points.length - 1];
+      if (last && Math.hypot(x - last.x, y - last.y) <= 3) return;
+      points.push({ x, y, life });
+      if (points.length > 36) points.shift();
+    };
+
+    const onPointerMove = (e) => {
+      if (e.pointerType === 'mouse') return;
+      const rect = hero.getBoundingClientRect();
+      lastTouchMs = performance.now();
+      pushPoint(e.clientX - rect.left, e.clientY - rect.top, 1);
+    };
+    hero.addEventListener('pointermove', onPointerMove, { passive: true });
+
+    const frame = (now) => {
+      animId = requestAnimationFrame(frame);
+      if (!visibleRef.current || document.hidden) return;
+
+      if (now - lastTouchMs > 1800) {
+        const ts = (now - startMs) / 1000;
+        const idleYRatio = width < 768 ? 0.72 + 0.1 * Math.sin(ts * 1.65) : 0.48 + 0.2 * Math.sin(ts * 1.65);
+        pushPoint(
+          width * (0.76 + 0.14 * Math.sin(ts * 0.95)),
+          height * idleYRatio,
+          0.78
         );
-    }, heroRef);
+      }
 
-    const mm = gsap.matchMedia();
-    mm.add('(min-width: 768px)', () => {
-      const exitTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: heroRef.current,
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.7,
-        },
-      });
+      for (let i = points.length - 1; i >= 0; i--) {
+        points[i].life -= 0.024;
+        if (points[i].life <= 0) points.splice(i, 1);
+      }
 
-      exitTl
-        .to('.hero-split-left', { xPercent: -5, ease: 'none' }, 0)
-        .to('.hero-split-right', { xPercent: 5, ease: 'none' }, 0)
-        .to('.hero-pill-scroll-scale', { scale: 1.08, ease: 'none' }, 0)
-        .to('.hero-bottom-bar', { y: -28, opacity: 0.25, ease: 'none' }, 0);
-    });
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (points.length < 2) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
 
-    if (
-      primaryCtaRef.current &&
-      window.matchMedia('(pointer: fine)').matches &&
-      window.innerWidth >= 768
-    ) {
-      const btn = primaryCtaRef.current;
-      const xTo = gsap.quickTo(btn, 'x', { duration: 0.35, ease: 'power3.out' });
-      const yTo = gsap.quickTo(btn, 'y', { duration: 0.35, ease: 'power3.out' });
+      const maxW = window.innerWidth < 768 ? 16 : 24;
+      const headLife = points[points.length - 1]?.life ?? 1;
+      ctx.globalAlpha = Math.min(1, headLife * 1.25);
 
-      magneticMoveRef.current = (e) => {
-        const rect = btn.getBoundingClientRect();
-        const relX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
-        const relY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-        xTo(Math.max(-8, Math.min(8, relX * 8)));
-        yTo(Math.max(-8, Math.min(8, relY * 8)));
-      };
+      for (let i = 1; i < points.length; i++) {
+        const curr = points[i];
+        const prev = points[i - 1];
+        const next = points[i + 1];
+        const life = Math.max(0, Math.min(1, curr.life));
+        const p0x = i === 1 ? prev.x : (prev.x + curr.x) * 0.5;
+        const p0y = i === 1 ? prev.y : (prev.y + curr.y) * 0.5;
+        const p1x = !next ? curr.x : (curr.x + next.x) * 0.5;
+        const p1y = !next ? curr.y : (curr.y + next.y) * 0.5;
 
-      magneticResetRef.current = () => {
-        xTo(0);
-        yTo(0);
-      };
-    }
+        ctx.strokeStyle = '#D2FF00';
+        ctx.lineWidth = maxW * Math.pow(life, 1.35);
+        ctx.beginPath();
+        ctx.moveTo(p0x, p0y);
+        ctx.quadraticCurveTo(curr.x, curr.y, p1x, p1y);
+        ctx.stroke();
+      }
+      for (let i = 1; i < points.length; i++) {
+        const curr = points[i];
+        const prev = points[i - 1];
+        const next = points[i + 1];
+        const life = Math.max(0, Math.min(1, curr.life));
+        const p0x = i === 1 ? prev.x : (prev.x + curr.x) * 0.5;
+        const p0y = i === 1 ? prev.y : (prev.y + curr.y) * 0.5;
+        const p1x = !next ? curr.x : (curr.x + next.x) * 0.5;
+        const p1y = !next ? curr.y : (curr.y + next.y) * 0.5;
+
+        ctx.strokeStyle = '#11120E';
+        ctx.lineWidth = 1.6 * Math.pow(life, 0.8);
+        ctx.beginPath();
+        ctx.moveTo(p0x, p0y);
+        ctx.quadraticCurveTo(curr.x, curr.y, p1x, p1y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    };
+    animId = requestAnimationFrame(frame);
 
     return () => {
-      magneticMoveRef.current = null;
-      magneticResetRef.current = null;
-      if (pillRef.current) pillRef.current.style.clipPath = '';
-      ctx.revert();
-      mm.revert();
+      if (animId) cancelAnimationFrame(animId);
+      if (ro) ro.disconnect();
+      hero.removeEventListener('pointermove', onPointerMove);
     };
   }, []);
+
+  // Entrance, idle letter wave & curtain-parallax scrim on exit
+  useEffect(() => {
+    if (!heroRef.current || !ready) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.hero-line-inner',
+        { yPercent: 108 },
+        { yPercent: 0, duration: 0.85, stagger: 0.08, ease: 'power4.out', clearProps: 'transform' }
+      );
+
+      gsap.fromTo(
+        '.hero-bottom-item',
+        { y: 14, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.55,
+          stagger: 0.05,
+          delay: 0.18,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        }
+      );
+
+      gsap.to('.hero-wave-char', {
+        y: -7,
+        duration: 1.1,
+        ease: 'sine.inOut',
+        delay: 0.9,
+        stagger: { each: 0.07, repeat: -1, yoyo: true },
+      });
+
+      if (scrimRef.current) {
+        gsap.fromTo(
+          scrimRef.current,
+          { opacity: 0 },
+          {
+            opacity: 0.22,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: heroRef.current,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.5,
+            },
+          }
+        );
+      }
+    }, heroRef);
+
+    return () => {
+      ctx.revert();
+    };
+  }, [ready, t]);
 
   const handleNav = (e, target) => {
     e.preventDefault();
@@ -210,178 +302,152 @@ export default function Hero({ onNavigate }) {
       id="hero"
       ref={heroRef}
       data-canvas-theme="light"
-      className="relative isolate min-h-[100dvh] w-full bg-white text-[#0B0E1A] pt-20 md:pt-24 pb-8 md:pb-10 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
+      className="relative isolate min-h-[100dvh] w-full bg-[#F2F2EC] text-[#11120E] pt-20 md:pt-24 pb-4 sm:pb-5 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
     >
-      <div className="hero-scroll-stage max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-6">
-        {/* Top Metadata Strip */}
-        <div className="hero-top-strip flex flex-wrap items-center justify-between gap-3 pt-2 border-b border-[#0B0E1A]/12 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              ref={roleRef}
-              className="font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#0B0E1A]"
-            >
-              {scrambledRole}
-            </span>
-          </div>
-        </div>
+      <ContourField variant="stone" />
 
-        {/* Center Monumental 3-Line Display Headline with Inline Media Pill */}
-        <div className="my-auto py-2 sm:py-4">
-          <h1
-            className="kx-display text-[clamp(3.1rem,9.2vw,8rem)] leading-[0.86] tracking-[-0.02em] text-[#0B0E1A] select-none"
-            aria-label={`${t.hero.headlineLine1Left} ${t.hero.headlineLine1Right} ${t.hero.headlineLine2} ${t.hero.headlineLine3}`}
+      <div
+        data-thread-anchor="hero-start"
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute right-4 top-28 w-2 h-2"
+      />
+      <div
+        data-thread-anchor="hero-margin"
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute right-4 top-[68%] w-2 h-2"
+      />
+
+      <canvas
+        ref={inkRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[5]"
+      />
+
+      {/* Habito curtain-parallax dimming scrim on exit */}
+      <div
+        ref={scrimRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-30 bg-[#11120E] opacity-0"
+      />
+
+      <motion.div
+        aria-hidden="true"
+        style={prefersReduced ? undefined : { y: leftStickerY, rotate: leftStickerRot }}
+        className="hidden md:flex pointer-events-none select-none absolute right-[8%] top-[46%] z-20"
+      >
+        <span className="hx-sticker-hop dx-sticker-badge rounded-full bg-[#D2FF00] text-[#11120E] px-3.5 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
+          <span className="w-2 h-2 rounded-full bg-[#11120E]" />
+          <span>BANDUNG, ID</span>
+        </span>
+      </motion.div>
+
+      <motion.div
+        aria-hidden="true"
+        style={prefersReduced ? undefined : { y: rightStickerY, rotate: rightStickerRot }}
+        className="hidden md:flex pointer-events-none select-none absolute right-[20%] top-[64%] z-20"
+      >
+        <span className="hx-sticker-hop hx-sticker-hop-alt dx-sticker-badge rounded-xl bg-white text-[#11120E] px-3.5 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
+          <span className="w-2 h-2 rounded-full bg-[#D2FF00] border border-[#11120E]" />
+          <span>06 LIVE SYSTEMS</span>
+        </span>
+      </motion.div>
+
+      <motion.div
+        style={prefersReduced ? undefined : { y: stageY }}
+        className="relative z-10 max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-3 md:gap-5 will-change-transform"
+      >
+        <div className="my-auto space-y-4 sm:space-y-6 py-2">
+          <span
+            ref={roleRef}
+            className="hero-bottom-item block font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-[#282B1E]"
           >
-            <span className="hero-split-left flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-2 mb-1 sm:mb-2">
-              <span className="inline-block overflow-hidden pt-[0.06em] pb-[0.06em]">
-                <span className="hero-line-inner inline-block">
-                  <AnimatedWords text={t.hero.headlineLine1Left} />
-                </span>
-              </span>
+            {scrambledRole}
+          </span>
 
-              {/* Inline Interactive Kinetic Media Pill with Layered Shutter Crossfade */}
-              <span className="hero-pill-scroll-scale inline-block align-middle">
-                <a
-                  ref={pillRef}
-                  href="#projects"
-                  onClick={(e) => handleNav(e, '#projects')}
-                  onMouseEnter={() => {
-                    isPillPausedRef.current = true;
-                  }}
-                  onMouseLeave={() => {
-                    isPillPausedRef.current = false;
-                  }}
-                  onFocus={() => {
-                    isPillPausedRef.current = true;
-                  }}
-                  onBlur={() => {
-                    isPillPausedRef.current = false;
-                  }}
-                  data-thread-anchor="hero-pill"
-                  data-thread-loop="circle"
-                  data-cursor="WORK"
-                  className="group relative inline-flex items-center justify-center w-[clamp(140px,18vw,250px)] h-[clamp(48px,6.4vw,86px)] rounded-full overflow-hidden bg-[#080A12] border border-[#0B0E1A]/20 align-middle transition-transform duration-300 hover:scale-[1.03] active:scale-[0.98]"
-                  aria-label={t.hero.pillAction}
+          <h1
+            aria-label={`${t.hero.headlineLine1} ${t.hero.headlineLine2Left} ${activeWord} ${t.hero.headlineLine3}`}
+            className="kx-display tracking-[-0.02em] text-[#11120E]"
+          >
+            <span className="block overflow-hidden pt-[0.06em] pb-[0.04em] text-[clamp(3rem,9.5vw,8.75rem)] leading-[0.86]">
+              <span className="hero-line-inner block">
+                <ElasticHeadline text={t.hero.headlineLine1} />
+              </span>
+            </span>
+
+            <span className="block overflow-hidden pt-[0.08em] pb-[0.12em] text-[clamp(1.9rem,5.2vw,4.6rem)] leading-[1.06]">
+              <span className="hero-line-inner flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5">
+                <span className="ln-serif italic text-[#282B1E]">{t.hero.headlineLine2Left}</span>
+                <motion.span
+                  layout
+                  transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 360, damping: 30 }}
+                  className="relative inline-grid grid-cols-1 grid-rows-1 items-center overflow-hidden align-bottom dx-sticker-badge rounded-xl bg-[#D2FF00] text-[#11120E] px-[0.22em] py-[0.02em] leading-[1.0]"
                 >
-                  {HERO_REEL_PLATES.map((src, idx) => {
-                    const active = idx === plateIdx;
-                    return (
-                      <img
-                        key={src}
-                        src={src}
-                        alt=""
-                        loading="eager"
-                        decoding="async"
-                        className={`absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-700 ease-out ${
-                          active
-                            ? 'opacity-90 scale-100 group-hover:scale-110'
-                            : 'opacity-0 scale-105'
-                        }`}
-                      />
-                    );
-                  })}
-                  <span className="absolute inset-0 bg-[#080A12]/45 group-hover:bg-[#C92A1D]/60 transition-colors duration-300" />
-                  <span className="relative z-10 inline-flex items-center gap-2 px-3 py-1">
-                    <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#0B0E1A] flex items-center justify-center shrink-0">
-                      <Play weight="fill" className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
-                    </span>
-                    <span className="font-mono text-[10px] sm:text-xs font-semibold tracking-[0.1em] text-white uppercase whitespace-nowrap">
-                      {t.hero.pillAction}
-                    </span>
-                  </span>
-                </a>
-              </span>
-
-              <span className="inline-block overflow-hidden pt-[0.06em] pb-[0.06em]">
-                <span className="hero-line-inner inline-block">
-                  <AnimatedWords text={t.hero.headlineLine1Right} />
-                </span>
+                  <AnimatePresence initial={false}>
+                    <motion.span
+                      key={activeWord}
+                      initial={prefersReduced ? false : { y: '100%', opacity: 0.45 }}
+                      animate={{ y: '0%', opacity: 1 }}
+                      exit={prefersReduced ? undefined : { y: '-100%', opacity: 0 }}
+                      transition={prefersReduced ? { duration: 0 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                      className="col-start-1 row-start-1 inline-block whitespace-nowrap"
+                    >
+                      {activeWord}
+                    </motion.span>
+                  </AnimatePresence>
+                </motion.span>
               </span>
             </span>
 
-            <span className="hero-split-right block overflow-hidden pt-[0.04em] pb-[0.06em] mb-1 sm:mb-2">
-              <span className="hero-line-inner block">
-                <AnimatedWords text={t.hero.headlineLine2} />
-              </span>
-            </span>
-
-            <span className="hero-split-left block overflow-hidden pt-[0.04em] pb-[0.06em] text-[#C92A1D]">
-              <span className="hero-line-inner block">
-                <AnimatedWords text={t.hero.headlineLine3} />
-              </span>
+            <span className="block overflow-hidden pt-[0.02em] pb-[0.08em] text-[clamp(1.9rem,5.2vw,4.6rem)] leading-[1.06] text-[#282B1E]">
+              <span className="hero-line-inner block ln-serif italic">{t.hero.headlineLine3}</span>
             </span>
           </h1>
+
+          <p className="hero-bottom-item text-sm sm:text-base text-[#4D5142] max-w-[52ch] leading-relaxed">
+            {t.hero.subtext}
+          </p>
         </div>
 
-        {/* Bottom Value Prop + Dual CTAs + Active Preview Strip */}
-        <div className="hero-bottom-bar grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-4 border-t border-[#0B0E1A]/12">
-          <div className="lg:col-span-6 space-y-4">
-            <p className="hero-bottom-item text-sm sm:text-base text-[#4A5068] max-w-[54ch] leading-relaxed">
-              {t.hero.subtext}
-            </p>
-
-            <div className="hero-bottom-item flex flex-wrap items-center gap-3">
-              <a
-                ref={primaryCtaRef}
-                href="#projects"
-                onClick={(e) => handleNav(e, '#projects')}
-                onPointerMove={(e) => magneticMoveRef.current?.(e)}
-                onPointerLeave={() => magneticResetRef.current?.()}
-                onPointerCancel={() => magneticResetRef.current?.()}
-                className="min-h-[44px] px-6 py-2.5 rounded-full bg-[#0B0E1A] text-white hover:bg-[#C92A1D] active:scale-[0.98] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-semibold uppercase tracking-[0.06em] whitespace-nowrap"
-              >
-                <span>{t.hero.primaryCta}</span>
-                <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
-              </a>
-
-              <a
-                href="#contact"
-                onClick={(e) => handleNav(e, '#contact')}
-                className="min-h-[44px] px-6 py-2.5 rounded-full border border-[#0B0E1A]/25 text-[#0B0E1A] hover:border-[#C92A1D] hover:text-[#C92A1D] active:scale-[0.98] transition-colors inline-flex items-center justify-center text-xs sm:text-sm font-semibold uppercase tracking-[0.06em] whitespace-nowrap"
-              >
-                <span>{t.hero.secondaryCta}</span>
-              </a>
+        {/* Bottom HUD bar padded on right above md so fixed FloatingQuickPill never overlaps controls */}
+        <div className="hero-bottom-bar flex items-center justify-between md:justify-start gap-2 sm:gap-3.5 pt-2.5 border-t border-[#282B1E]/15 md:pr-[280px]">
+          <motion.a
+            href={REHAT_PLAY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
+            whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+            className="hero-bottom-item group flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-white border-[2px] border-[#11120E] hover:bg-[#D2FF00] transition-colors min-w-0 max-w-[calc(100%-108px)] md:max-w-none"
+          >
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#11120E] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+              <img
+                src="./projects/rehat.webp"
+                alt="Rehat Mobile App"
+                width="32"
+                height="32"
+                className="w-full h-full object-contain rounded-md group-hover:scale-105 transition-transform"
+              />
             </div>
-          </div>
-
-          <div className="hero-bottom-item lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-4">
-            {/* Compact Active Release Strip */}
-            <a
-              href="https://play.google.com/store/apps/details?id=com.rakaalpiansyah.rehat_app&pcampaignid=web_share"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-3.5 p-2.5 pr-4 rounded-xl bg-[#F5F4F0] border border-[#0B0E1A]/10 hover:border-[#C92A1D] transition-colors"
-            >
-              <div className="w-12 h-12 rounded-lg bg-[#080A12] p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
-                <img
-                  src="./projects/rehat.webp"
-                  alt="Rehat Mobile App"
-                  width="40"
-                  height="40"
-                  className="w-full h-full object-contain rounded-md group-hover:scale-105 transition-transform"
-                />
+            <div className="min-w-0">
+              <div className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.08em] text-[#282B1E] font-bold truncate">
+                {t.hero.activeCardBadge}
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#C92A1D] font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#C92A1D]" aria-hidden="true" />
-                  <span>{t.hero.activeCardBadge}</span>
-                </div>
-                <p className="text-xs sm:text-sm font-semibold text-[#0B0E1A] truncate">
-                  {t.hero.activeCardTitle}
-                </p>
-              </div>
-            </a>
+              <p className="text-[11px] sm:text-sm font-semibold text-[#11120E] truncate">
+                {t.hero.activeCardTitle}
+              </p>
+            </div>
+          </motion.a>
 
-            <a
-              href="#about"
-              onClick={(e) => handleNav(e, '#about')}
-              className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.08em] text-[#4A5068] hover:text-[#C92A1D] transition-colors py-2 min-h-[44px]"
-            >
-              <span>{t.hero.scrollHint}</span>
-              <ArrowDown weight="bold" className="w-4 h-4" aria-hidden="true" />
-            </a>
-          </div>
+          <a
+            href="#experience"
+            onClick={(e) => handleNav(e, '#experience')}
+            className="hero-bottom-item dx-dir-link inline-flex items-center gap-1.5 font-mono text-[10px] sm:text-xs font-semibold uppercase tracking-[0.08em] text-[#282B1E] hover:text-[#11120E] transition-colors py-2 min-h-[44px] whitespace-nowrap shrink-0"
+          >
+            <span>{t.hero.expJump}</span>
+            <ArrowDown weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

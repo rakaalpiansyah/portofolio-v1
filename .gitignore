@@ -78,8 +78,11 @@ scratch/
 /foto2png.png
 /profile.jpg
 
-# Unused legacy mockups / models (menghemat ukuran repo)
+# Unused legacy mockups / models & raw local photo staging (menghemat ukuran repo)
 public/robot.glb
 public/avatar3d.png
 public/foto2png.png
 public/profile.jpg
+public/collage/
+foto/
+docs/superpowers/

@@ -5,18 +5,68 @@
 >
   <url>
     <loc>https://rakaalpiansyah.site/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
+      <image:loc>https://rakaalpiansyah.site/og-image.jpg</image:loc>
+      <image:title>Raka Alpiansyah (rakaalpiansyah) | Software &amp; AI Engineer Portfolio</image:title>
+      <image:caption>Kartu profil resmi Raka Alpiansyah, Software &amp; AI Engineer di Bandung, Indonesia</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/raka-portrait.webp</image:loc>
+      <image:title>Raka Alpiansyah - Software &amp; AI Engineer</image:title>
+      <image:caption>Potret resmi Raka Alpiansyah (rakaalpiansyah), Software &amp; AI Engineer Bandung</image:caption>
+    </image:image>
+    <image:image>
       <image:loc>https://rakaalpiansyah.site/foto1.webp</image:loc>
-      <image:title>Raka Alpiansyah (rakaalpiansyah) - Software &amp; AI Engineer</image:title>
-      <image:caption>Raka Alpiansyah, Software &amp; AI Engineer di Bandung, Indonesia (LinkedIn: in/rakaalpiansyah, GitHub: @rakaalpiansyah, Instagram: @vcols_)</image:caption>
+      <image:title>Raka Alpiansyah Portrait</image:title>
+      <image:caption>Raka Alpiansyah (LinkedIn: in/rakaalpiansyah, GitHub: @rakaalpiansyah, Instagram: @vcols_)</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/projects/rehat-showcase.png</image:loc>
+      <image:title>Aplikasi Rehat di Google Play Store - Raka Alpiansyah</image:title>
+      <image:caption>Aplikasi produktivitas mobile Rehat yang dibangun dengan Flutter dan Dart oleh Raka Alpiansyah</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/projects/meeting-ai.jpg</image:loc>
+      <image:title>Meeting AI Backend - Python FastAPI &amp; Whisper AI</image:title>
+      <image:caption>Sistem transkripsi dan diarization rapat berbasis FastAPI dan Whisper AI oleh Raka Alpiansyah</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/projects/agritrace-chain.jpg</image:loc>
+      <image:title>AgriTraceChain - Hyperledger Fabric Consortium Blockchain</image:title>
+      <image:caption>Jaringan blockchain rantai pasok pertanian Hyperledger Fabric oleh Raka Alpiansyah</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/projects/plantvillage-ai.jpg</image:loc>
+      <image:title>PlantVillage AI - Deteksi Penyakit Tanaman TensorFlow Lite</image:title>
+      <image:caption>Model CNN TensorFlow Lite deteksi penyakit daun tanaman dengan akurasi uji 97,12 persen</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/projects/greenv-platform.jpg</image:loc>
+      <image:title>GreenV Platform - Juara 1 Nasional LKTI MIPA SDGs 2024</image:title>
+      <image:caption>Platform pengelolaan daur ulang berbasis Laravel karya Raka Alpiansyah</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/projects/royale-essence.png</image:loc>
+      <image:title>Rumah Wangi Ara - PT. Royale Essence Indonesia</image:title>
+      <image:caption>Arsitektur backend e-commerce Laravel 11 dan integrasi logistik otomatis Rumah Wangi Ara</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/galeri/02.jpg</image:loc>
+      <image:title>Raka Alpiansyah - Sesi Engineering &amp; Komunitas Developer</image:title>
+      <image:caption>Dokumentasi kegiatan software engineering Raka Alpiansyah di Bandung</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://rakaalpiansyah.site/galeri/03.jpg</image:loc>
+      <image:title>Sertifikat Mahasiswa Berprestasi Teknik Informatika 2025 - Raka Alpiansyah</image:title>
+      <image:caption>Penghargaan Mahasiswa Berprestasi Teknik Informatika 2025 untuk Raka Alpiansyah</image:caption>
     </image:image>
   </url>
   <url>
     <loc>https://rakaalpiansyah.site/llms.txt</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

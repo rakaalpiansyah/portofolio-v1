@@ -3,12 +3,14 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUp, ArrowUpRight } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
+import ContourField from './ContourField';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export default function Footer({ onNavigate, onScrollTop }) {
-  const { t } = useLanguage();
-  const footerRef = useRef(null);
+const REHAT_PLAY_URL =
+  'https://play.google.com/store/apps/details?id=com.rakaalpiansyah.rehat_app&pcampaignid=web_share';
+
+const BandungClock = React.memo(function BandungClock({ className = '' }) {
   const [bandungTime, setBandungTime] = useState('');
 
   useEffect(() => {
@@ -31,6 +33,15 @@ export default function Footer({ onNavigate, onScrollTop }) {
     return () => clearInterval(id);
   }, []);
 
+  return <span className={className}>{bandungTime}</span>;
+});
+
+export default function Footer({ onNavigate, onScrollTop }) {
+  const { lang, t } = useLanguage();
+  const footerRef = useRef(null);
+  const ticketRef = useRef(null);
+  const sigRef = useRef(null);
+
   useEffect(() => {
     const footer = footerRef.current;
     if (!footer) return;
@@ -38,36 +49,35 @@ export default function Footer({ onNavigate, onScrollTop }) {
     if (prefersReducedMotion) return;
 
     const ctx = gsap.context(() => {
+      if (sigRef.current) {
+        const length = sigRef.current.getTotalLength();
+        gsap.set(sigRef.current, { strokeDasharray: length, strokeDashoffset: length });
+        gsap.to(sigRef.current, {
+          strokeDashoffset: 0,
+          duration: 1.15,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: footer,
+            start: 'top 86%',
+            once: true,
+          },
+        });
+      }
+
       gsap.fromTo(
         '.footer-col',
-        { y: 24, opacity: 0 },
+        { y: 18, opacity: 0 },
         {
           y: 0,
           opacity: 1,
-          duration: 0.8,
-          stagger: 0.08,
+          duration: 0.7,
+          stagger: 0.06,
           ease: 'power3.out',
+          clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: footer,
-            start: 'top bottom-=30px',
-            toggleActions: 'play none none reverse',
-          },
-        }
-      );
-
-      gsap.fromTo(
-        '.footer-wordmark-inner',
-        { scale: 0.9, backgroundPositionY: '35%' },
-        {
-          scale: 1,
-          backgroundPositionY: '65%',
-          ease: 'none',
-          clearProps: 'transform,backgroundPositionY',
-          scrollTrigger: {
-            trigger: '.footer-wordmark-wrap',
-            start: 'top bottom',
-            end: 'bottom bottom',
-            scrub: 0.7,
+            start: 'top 88%',
+            once: true,
           },
         }
       );
@@ -85,101 +95,182 @@ export default function Footer({ onNavigate, onScrollTop }) {
     }
   };
 
+  const pageLinks = [
+    { href: '#hero', label: 'Home' },
+    { href: '#about', label: t.nav.about },
+    { href: '#experience', label: t.nav.experience },
+    { href: '#capabilities', label: t.nav.capabilities },
+    { href: '#projects', label: t.nav.projects },
+    { href: '#process', label: t.nav.process },
+    { href: '#contact', label: t.nav.contact },
+  ];
+
+  const socialLinks = [
+    {
+      name: 'GitHub',
+      handle: '@rakaalpiansyah',
+      ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
+      href: 'https://github.com/rakaalpiansyah',
+    },
+    {
+      name: 'LinkedIn',
+      handle: 'in/rakaalpiansyah',
+      ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
+      href: 'https://www.linkedin.com/in/rakaalpiansyah',
+    },
+    {
+      name: 'Instagram',
+      handle: '@vcols_',
+      ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
+      href: 'https://www.instagram.com/vcols_/',
+    },
+  ];
+
   return (
     <footer
       id="footer"
       ref={footerRef}
       data-canvas-theme="accent"
-      className="relative isolate w-full bg-[#C92A1D] text-white pt-16 pb-8 px-4 sm:px-8 overflow-hidden"
+      className="relative isolate w-full min-h-[100dvh] flex flex-col text-[#11120E] pt-16 lg:pt-[76px] pb-2.5 sm:pb-3 px-2 sm:px-5 overflow-hidden"
+      style={{
+        background:
+          'linear-gradient(180deg, #E4F892 0%, #D8FE2E 14%, #D2FF00 30%, #D2FF00 100%)',
+      }}
     >
-      <div className="max-w-[1440px] mx-auto space-y-12">
-        {/* Top Columns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
-          <div className="footer-col lg:col-span-4 space-y-4">
-            <span className="kx-display text-3xl sm:text-4xl text-white leading-none block">
-              RAKA ALPIANSYAH
-            </span>
-            <p className="text-sm text-white leading-relaxed max-w-[38ch]">{t.footer.bio}</p>
-            <a
-              href="mailto:rakaalpiansyah@gmail.com"
-              className="min-h-[44px] inline-flex items-center font-mono text-xs sm:text-sm underline underline-offset-4 text-white hover:text-[#FFD8D2] transition-colors"
-            >
-              rakaalpiansyah@gmail.com
-            </a>
-          </div>
+      <div className="max-w-[1440px] w-full mx-auto flex-1 flex flex-col">
+        {/* Seamless borderless ticket silhouette combining concave top tab + radial side notches */}
+        <div ref={ticketRef} className="flex-1 flex flex-col">
+          {/* Smooth Curved Concave Architectural Notch Above Olive Card */}
+          <svg
+            viewBox="0 0 280 24"
+            fill="currentColor"
+            aria-hidden="true"
+            className="w-44 sm:w-64 h-3.5 sm:h-5 mx-auto block -mb-[2px] text-[#1F2217] relative z-10 pointer-events-none shrink-0"
+          >
+            <path d="M 0 24 C 46 24, 56 0, 92 0 L 188 0 C 224 0, 234 24, 280 24 Z" />
+          </svg>
 
-          <div className="footer-col lg:col-span-3 space-y-2">
-            <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2]">
-              {t.footer.navTitle}
-            </p>
-            <ul className="space-y-0.5 text-sm">
-              {[
-                { href: '#hero', label: 'Home' },
-                { href: '#about', label: t.nav.about },
-                { href: '#projects', label: t.nav.projects },
-                { href: '#capabilities', label: t.nav.capabilities },
-                { href: '#process', label: t.nav.process },
-                { href: '#experience', label: t.nav.experience },
-                { href: '#contact', label: t.nav.contact },
-              ].map((link) => (
-                <li key={link.href}>
+          {/* Full-Height Curved Dark-Olive Ticket Card Fitting Cleanly Within One Viewport */}
+          <div
+            data-thread-dark-surface="true"
+            className="relative flex-1 flex flex-col justify-between bg-[#1F2217] text-[#F2F2EC] rounded-[24px] sm:rounded-[34px] pt-3.5 sm:pt-6 lg:pt-8 pb-3.5 sm:pb-5 px-3.5 sm:px-9 overflow-hidden dx-ticket-mask shadow-[0_22px_50px_rgba(17,18,14,0.34)]"
+          >
+            <ContourField variant="olive" />
+
+            <div
+              data-thread-anchor="footer-end"
+              aria-hidden="true"
+              className="hidden md:block pointer-events-none absolute right-6 top-14 w-2 h-2"
+            />
+
+          <div className="relative z-10 flex-1 grid grid-cols-2 lg:grid-cols-12 items-start lg:items-center gap-x-3 sm:gap-x-4 gap-y-2.5 sm:gap-y-4 lg:gap-y-5 lg:gap-x-6">
+            {/* Mobile/Tablet Top Strip: Centered Local Bandung WIB Clock */}
+            <div className="col-span-2 lg:hidden order-1 flex items-center justify-center pb-1.5 border-b border-[#F2F2EC]/15">
+              <BandungClock className="font-mono text-[10px] font-semibold tabular-nums text-[#D2FF00]" />
+            </div>
+
+            {/* Signature Crest & Commanding Editorial Statement */}
+            <div className="footer-col col-span-2 order-4 lg:col-span-12 lg:order-2 text-center space-y-1">
+              <svg
+                viewBox="0 0 180 42"
+                fill="none"
+                aria-hidden="true"
+                className="w-24 sm:w-40 h-5 sm:h-8 mx-auto text-[#D2FF00]"
+              >
+                <path
+                  ref={sigRef}
+                  d="M 10 30 C 32 10, 52 8, 56 26 C 60 38, 86 8, 108 22 C 122 30, 146 12, 170 20"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+
+              <p className="kx-display text-[clamp(1.65rem,4.4vw,4rem)] leading-[0.86] text-[#F2F2EC]">
+                {lang === 'id' ? 'TERUS ' : 'ALWAYS '}
+                <span className="ln-serif italic text-[#C8E452]">
+                  {lang === 'id' ? 'MEMBANGUN' : 'BUILDING'}
+                </span>
+                <br />
+                {lang === 'id' ? 'SOLUSI ' : 'REAL '}
+                <span className="ln-serif italic text-[#C8E452]">
+                  {lang === 'id' ? 'NYATA.' : 'IMPACT.'}
+                </span>
+              </p>
+            </div>
+
+            {/* Directory Left: Top-Aligned 2-Col Compact Navigation Grid */}
+            <div className="footer-col col-span-1 order-2 lg:col-span-3 lg:order-3 text-center self-start lg:my-auto space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
+                {t.footer.navTitle}
+              </p>
+              <ul className="grid grid-cols-2 gap-x-2 sm:gap-x-3 justify-items-center">
+                {pageLinks.map((link) => (
+                  <li key={link.href}>
+                    <a
+                      href={link.href}
+                      onClick={(e) => handleLink(e, link.href)}
+                      className="min-h-[44px] inline-flex items-center kx-display text-base sm:text-lg xl:text-xl whitespace-nowrap text-[#F2F2EC] hover:text-[#D2FF00] transition-colors leading-none tracking-[0.01em]"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+                <li>
                   <a
-                    href={link.href}
-                    onClick={(e) => handleLink(e, link.href)}
-                    className="min-h-[44px] text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center"
+                    href={REHAT_PLAY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[44px] inline-flex items-center gap-0.5 kx-display text-base sm:text-lg xl:text-xl whitespace-nowrap text-[#D2FF00] hover:text-[#F2F2EC] transition-colors leading-none"
                   >
-                    {link.label}
+                    <span>REHAT APP</span>
+                    <ArrowUpRight weight="bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                   </a>
                 </li>
-              ))}
-            </ul>
-          </div>
+              </ul>
+            </div>
 
-          <div className="footer-col lg:col-span-2 space-y-2">
-            <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2]">
-              {t.footer.projectsTitle}
-            </p>
-            <ul className="space-y-0.5 text-sm">
-              {t.projects.items.slice(0, 5).map((item) => (
-                <li key={item.shortTitle}>
-                  <a
-                    href="#projects"
-                    onClick={(e) => handleLink(e, '#projects')}
-                    className="min-h-[44px] text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center"
-                  >
-                    {item.shortTitle}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+            {/* Centerpiece Inside Olive Card: Enlarged RAKA ALPIANSYAH Watermark + Portrait + Desktop Time */}
+            <div className="footer-col col-span-2 order-5 lg:col-span-6 lg:order-4 flex flex-col items-center justify-center gap-1.5 text-center my-auto py-1">
+              <div className="relative inline-flex items-center justify-center w-full max-w-[340px] sm:max-w-[520px] py-1">
+                <div
+                  className="footer-wordmark-wrap absolute inset-0 flex flex-col items-center justify-center select-none overflow-hidden pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <span className="footer-wordmark-inner kx-display kx-wordmark-outline block text-[4.25rem] sm:text-[6.25rem] lg:text-[8.75rem] xl:text-[10.5rem] leading-[0.8] tracking-[-0.03em] opacity-65">
+                    RAKA
+                  </span>
+                  <span className="footer-wordmark-inner kx-display kx-wordmark-outline block text-[2.6rem] sm:text-[3.85rem] lg:text-[5.25rem] xl:text-[6.25rem] leading-[0.82] tracking-[-0.03em] opacity-60">
+                    ALPIANSYAH
+                  </span>
+                </div>
 
-          <div className="footer-col lg:col-span-3 space-y-5">
-            <div className="space-y-2">
-              <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2]">
+                <div className="relative z-10 w-28 h-28 sm:w-40 sm:h-44 lg:w-48 lg:h-56 rounded-[999px] overflow-hidden border-2 border-[#D2FF00] bg-[#161812] shadow-[0_16px_42px_rgba(0,0,0,0.65)] shrink-0">
+                  <img
+                    src="./raka-portrait.webp"
+                    alt="Raka Alpiansyah, Software & AI Engineer"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover object-[50%_18%]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1F2217]/75 via-transparent to-transparent"
+                  />
+                </div>
+              </div>
+
+              <BandungClock className="hidden lg:block font-mono text-xs font-semibold tabular-nums text-[#B6BAAB] mt-1" />
+            </div>
+
+            {/* Directory Right: Top-Aligned Centered Follow Channels */}
+            <div className="footer-col col-span-1 order-3 lg:col-span-3 lg:order-5 text-center self-start lg:my-auto space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
                 {t.footer.socialTitle}
               </p>
-              <ul className="space-y-0.5 text-sm">
-                {[
-                  {
-                    name: 'GitHub',
-                    handle: '@rakaalpiansyah',
-                    ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
-                    href: 'https://github.com/rakaalpiansyah',
-                  },
-                  {
-                    name: 'LinkedIn',
-                    handle: 'in/rakaalpiansyah',
-                    ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
-                    href: 'https://www.linkedin.com/in/rakaalpiansyah',
-                  },
-                  {
-                    name: 'Instagram',
-                    handle: '@vcols_',
-                    ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
-                    href: 'https://www.instagram.com/vcols_/',
-                  },
-                ].map((soc) => (
+              <ul className="flex flex-col items-center">
+                {socialLinks.map((soc) => (
                   <li key={soc.name}>
                     <a
                       href={soc.href}
@@ -187,60 +278,49 @@ export default function Footer({ onNavigate, onScrollTop }) {
                       rel="me noopener noreferrer"
                       aria-label={soc.ariaLabel}
                       title={soc.ariaLabel}
-                      className="min-h-[44px] text-white hover:text-[#FFD8D2] transition-colors inline-flex items-center gap-1.5"
+                      className="min-h-[44px] inline-flex items-center gap-1 text-[#F2F2EC] hover:text-[#D2FF00] transition-colors"
                     >
-                      <span>{soc.name}</span>
-                      <span className="font-mono text-xs text-white/95">({soc.handle})</span>
-                      <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="kx-display text-base sm:text-lg xl:text-xl leading-none tracking-[0.01em]">
+                        {soc.name}
+                      </span>
+                      <span className="hidden sm:inline font-mono text-[11px] text-[#B6BAAB]">
+                        {soc.handle}
+                      </span>
+                      <ArrowUpRight weight="bold" className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                     </a>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#FFD8D2] mb-1">
-                {t.footer.timeTitle}
-              </p>
-              <p className="font-mono text-xs sm:text-sm font-semibold tabular-nums text-white">
-                {bandungTime}
-              </p>
+            {/* Bottom Inside Olive Card: Centered Acid-Lime BACK TO TOP */}
+            <div className="footer-col col-span-2 order-6 lg:col-span-12 lg:order-6 self-end w-full pt-2.5 sm:pt-3 border-t border-[#F2F2EC]/15 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={onScrollTop}
+                className="dx-keycap-btn-dark group min-h-[44px] px-6 sm:px-7 rounded-xl bg-[#D2FF00] text-[#11120E] hover:bg-[#F2F2EC] inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.08em] shrink-0"
+              >
+                <span>{t.footer.backToTop}</span>
+                <ArrowUp
+                  weight="bold"
+                  className="w-3.5 h-3.5 group-hover:-translate-y-0.5 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </button>
             </div>
           </div>
-        </div>
-
-        {/* Giant Edge-to-Edge Wordmark */}
-        <div className="footer-wordmark-wrap select-none overflow-hidden py-2" aria-hidden="true">
-          <div className="kx-display text-[clamp(5.2rem,24vw,21rem)] leading-[0.8] tracking-[-0.03em] text-center flex items-center justify-center">
-            <span
-              className="footer-wordmark-inner kx-wordmark-clipped kx-wordmark-outline inline-block"
-              style={{ backgroundImage: "url('./projects/agritrace-chain.png')" }}
-            >
-              RAKA
-            </span>
           </div>
         </div>
 
-        {/* Bottom Copyright & Thread Terminus Back-to-Top */}
-        <div className="pt-6 border-t border-white/25 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-white text-center sm:text-left">
+        {/* Outer Slim Acid-Lime Bottom Copyright Strip */}
+        <div className="pt-2 px-2 flex items-center justify-between gap-2 text-[#11120E] shrink-0 whitespace-nowrap">
+          <p className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.08em] text-[#11120E]">
             &copy; {new Date().getFullYear()} {t.footer.copyright}
           </p>
 
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-white hidden md:inline">
+          <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.08em] text-[#11120E]">
             {t.footer.builtIn}
           </span>
-
-          <button
-            type="button"
-            onClick={onScrollTop}
-            data-thread-anchor="footer-top"
-            data-thread-loop="circle"
-            className="min-h-[44px] px-5 py-2 rounded-full border border-white/45 text-white hover:bg-white hover:text-[#C92A1D] inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.08em] transition-colors"
-          >
-            <span>{t.footer.backToTop}</span>
-            <ArrowUp weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
         </div>
       </div>
     </footer>

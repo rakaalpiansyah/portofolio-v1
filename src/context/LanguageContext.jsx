@@ -3,15 +3,42 @@ import { translations } from '../locales/translations';
 
 const LanguageContext = createContext(null);
 
+const META_BY_LANG = {
+  id: {
+    title: 'Raka Alpiansyah (rakaalpiansyah) | Software & AI Engineer Portfolio',
+    description:
+      'Portofolio resmi Raka Alpiansyah (rakaalpiansyah), Software Engineer dan AI Engineer di Bandung, Indonesia. Spesialis Backend Architecture (Laravel, FastAPI), AI Engineering, Blockchain, dan Flutter.',
+  },
+  en: {
+    title: 'Raka Alpiansyah (rakaalpiansyah) | Software & AI Engineer Portfolio',
+    description:
+      'Official portfolio of Raka Alpiansyah (rakaalpiansyah), Software & AI Engineer in Bandung, Indonesia specializing in Laravel & FastAPI Backend Architecture, AI Pipelines, Hyperledger Blockchain, and Flutter.',
+  },
+};
+
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
-    // 1. Check if user previously made an explicit choice
-    const saved = localStorage.getItem('portfolio_lang');
-    if (saved === 'id' || saved === 'en') {
-      return saved;
+    if (typeof window !== 'undefined') {
+      try {
+        const paramLang = new URLSearchParams(window.location.search).get('lang');
+        if (paramLang === 'id' || paramLang === 'en') {
+          return paramLang;
+        }
+      } catch (err) {
+        // Ignore URL parsing issue
+      }
+
+      try {
+        const saved = localStorage.getItem('portfolio_lang');
+        if (saved === 'id' || saved === 'en') {
+          return saved;
+        }
+      } catch (err) {
+        // Ignore storage restriction
+      }
     }
 
-    // 2. Default to device / browser language setting
+    // Default to device / browser language setting
     if (typeof window !== 'undefined' && typeof navigator !== 'undefined') {
       const primaryLang = (
         (navigator.languages && navigator.languages[0]) ||
@@ -28,7 +55,11 @@ export function LanguageProvider({ children }) {
   const setLang = (newLang) => {
     if (newLang === 'id' || newLang === 'en') {
       setLangState(newLang);
-      localStorage.setItem('portfolio_lang', newLang);
+      try {
+        localStorage.setItem('portfolio_lang', newLang);
+      } catch (err) {
+        // Ignore storage restriction
+      }
     }
   };
 
@@ -40,6 +71,12 @@ export function LanguageProvider({ children }) {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
+      const metaCfg = META_BY_LANG[lang] || META_BY_LANG.id;
+      document.title = metaCfg.title;
+      const descEl = document.querySelector('meta[name="description"]');
+      if (descEl) {
+        descEl.setAttribute('content', metaCfg.description);
+      }
     }
   }, [lang]);
 

@@ -1,32 +1,70 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
+import ContourField from './ContourField';
 
 gsap.registerPlugin(ScrollTrigger);
 
+function StickyCapCard({ index, total, isPinned, onClick, prefersReduced, children }) {
+  const wrapRef = useRef(null);
+  const isLast = index >= total - 1;
+  const { scrollYProgress } = useScroll({
+    target: wrapRef,
+    offset: ['start 25%', 'end 10%'],
+  });
+  const scale = useTransform(scrollYProgress, [0, 1], [1, isLast ? 1 : 0.93]);
+  const y = useTransform(scrollYProgress, [0, 1], [0, isLast ? 0 : -8]);
+
+  return (
+    <div
+      ref={wrapRef}
+      className="sticky"
+      style={{ top: `calc(78px + ${Math.min(index, 5) * 10}px)`, zIndex: index + 1 }}
+    >
+      <motion.button
+        type="button"
+        onClick={onClick}
+        aria-pressed={isPinned}
+        initial={prefersReduced ? false : { opacity: 0, y: 28, scale: 0.96 }}
+        whileInView={prefersReduced ? undefined : { opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.15 }}
+        transition={
+          prefersReduced
+            ? { duration: 0 }
+            : { type: 'spring', stiffness: 220, damping: 24 }
+        }
+        style={prefersReduced ? undefined : { scale, y }}
+        className={`w-full text-left rounded-2xl p-5 border shadow-[0_-16px_32px_-10px_rgba(40,43,30,0.22)] will-change-transform transition-colors ${
+          isPinned
+            ? 'bg-[#282B1E] text-[#F2F2EC] border-[#282B1E]'
+            : 'bg-white text-[#11120E] border-[#282B1E]/15 hover:border-[#11120E]'
+        }`}
+      >
+        {children}
+      </motion.button>
+    </div>
+  );
+}
+
 export default function Capabilities({ onNavigate }) {
   const sectionRef = useRef(null);
-  const leftArcRef = useRef(null);
-  const rightArcRef = useRef(null);
-  const readoutRef = useRef(null);
-
-  const [hoveredCap, setHoveredCap] = useState(null);
+  const gridRef = useRef(null);
+  const leftTrackRef = useRef(null);
+  const rightTrackRef = useRef(null);
+  const [activeTrack, setActiveTrack] = useState('systems');
+  const [mobileFilter, setMobileFilter] = useState('all');
   const [pinnedCap, setPinnedCap] = useState(null);
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
-  const effectiveCapIndex = hoveredCap !== null ? hoveredCap : pinnedCap;
-  const activeCap =
-    effectiveCapIndex !== null ? t.capabilities.items[effectiveCapIndex] : null;
-  const isLeftActive = effectiveCapIndex !== null && effectiveCapIndex < 3;
-  const isRightActive = effectiveCapIndex !== null && effectiveCapIndex >= 3;
+  const prefersReduced = Boolean(useReducedMotion());
 
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -34,31 +72,14 @@ export default function Capabilities({ onNavigate }) {
         { yPercent: 105 },
         {
           yPercent: 0,
-          duration: 0.95,
-          stagger: 0.12,
+          duration: 0.75,
+          stagger: 0.08,
           ease: 'power4.out',
           clearProps: 'transform',
           scrollTrigger: {
             trigger: section,
-            start: 'top 80%',
-            toggleActions: 'play none none reverse',
-          },
-        }
-      );
-
-      gsap.fromTo(
-        ['.cap-center-sub', '.cap-center-cta'],
-        { y: 22, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.85,
-          stagger: 0.1,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: section,
-            start: 'top 76%',
-            toggleActions: 'play none none reverse',
+            start: 'top 90%',
+            once: true,
           },
         }
       );
@@ -66,104 +87,62 @@ export default function Capabilities({ onNavigate }) {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 768px)', () => {
-      [leftArcRef.current, rightArcRef.current].forEach((arc) => {
-        if (!arc) return;
-        const len = arc.getTotalLength();
-        gsap.set(arc, { strokeDasharray: len, strokeDashoffset: len });
-        gsap.to(arc, {
-          strokeDashoffset: 0,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: section,
-            start: 'top 84%',
-            end: 'bottom 80%',
-            scrub: 0.6,
-          },
-        });
-      });
+    // Desktop (>= 1024px): Opposing Column Continuous Scroll Parallax Float
+    mm.add('(min-width: 1024px)', () => {
+      if (gridRef.current && leftTrackRef.current && rightTrackRef.current) {
+        gsap.fromTo(
+          leftTrackRef.current,
+          { y: 16 },
+          {
+            y: -16,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: gridRef.current,
+              start: 'top 90%',
+              end: 'bottom 15%',
+              scrub: 0.85,
+            },
+          }
+        );
 
-      // Arc-hugging radial curve entry (zero CSS blur)
-      const leftNodes = gsap.utils.toArray('.cap-orbital-left', section);
-      const rightNodes = gsap.utils.toArray('.cap-orbital-right', section);
-
-      const scrubRadialNode = (node, idx, dir) => {
-        const proxy = { p: 0 };
-        const yCurveOffset = (idx - 1) * 18;
-        const apply = () => {
-          const p = proxy.p;
-          const xVal = ((1 - p) * 34 * dir).toFixed(1);
-          const yVal = ((1 - p) * yCurveOffset).toFixed(1);
-          node.style.opacity = (0.28 + 0.72 * p).toFixed(2);
-          node.style.transform = `translate3d(${xVal}px, ${yVal}px, 0)`;
-        };
-        apply();
-
-        gsap.to(proxy, {
-          p: 1,
-          ease: 'none',
-          onUpdate: apply,
-          scrollTrigger: {
-            trigger: section,
-            start: `${4 + idx * 7}% 88%`,
-            end: `${16 + idx * 7}% 72%`,
-            scrub: 0.55,
-          },
-        });
-      };
-
-      leftNodes.forEach((node, idx) => scrubRadialNode(node, idx, -1));
-      rightNodes.forEach((node, idx) => scrubRadialNode(node, idx, 1));
+        gsap.fromTo(
+          rightTrackRef.current,
+          { y: -16 },
+          {
+            y: 16,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: gridRef.current,
+              start: 'top 90%',
+              end: 'bottom 15%',
+              scrub: 0.85,
+            },
+          }
+        );
+      }
 
       return () => {
-        [...leftNodes, ...rightNodes].forEach((node) => {
-          node.style.opacity = '';
-          node.style.transform = '';
+        gsap.set([leftTrackRef.current, rightTrackRef.current].filter(Boolean), {
+          clearProps: 'transform',
         });
       };
-    });
-
-    mm.add('(max-width: 767px)', () => {
-      gsap.fromTo(
-        '.cap-mobile-item',
-        { y: 24, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.7,
-          stagger: 0.08,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: '.cap-mobile-list',
-            start: 'top 85%',
-            toggleActions: 'play none none reverse',
-          },
-        }
-      );
     });
 
     return () => {
-      ctx.revert();
       mm.revert();
+      ctx.revert();
     };
   }, []);
 
-  useEffect(() => {
-    if (!readoutRef.current || effectiveCapIndex === null) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    gsap.fromTo(
-      readoutRef.current,
-      { opacity: 0, y: 6 },
-      { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out', overwrite: 'auto' }
-    );
-  }, [effectiveCapIndex]);
+  const systemsIndices = [0, 3, 5];
+  const aiIndices = [1, 2, 4];
 
-  const leftItems = t.capabilities.items.slice(0, 3);
-  const rightItems = t.capabilities.items.slice(3, 6);
-
-  const toggleCap = (idx) => {
-    setPinnedCap((prev) => (prev === idx ? null : idx));
-  };
+  const systemsItems = systemsIndices
+    .map((idx) => ({ idx, item: t.capabilities.items[idx] }))
+    .filter((entry) => Boolean(entry.item));
+  const aiItems = aiIndices
+    .map((idx) => ({ idx, item: t.capabilities.items[idx] }))
+    .filter((entry) => Boolean(entry.item));
 
   const handleCta = (e) => {
     e.preventDefault();
@@ -174,262 +153,322 @@ export default function Capabilities({ onNavigate }) {
     }
   };
 
+  const trackCopy =
+    lang === 'id'
+      ? {
+          systemsSerif: 'SISTEM',
+          systemsSans: '& BACKEND',
+          aiSerif: 'AI PIPELINE',
+          aiSans: '& RISET',
+        }
+      : {
+          systemsSerif: 'SYSTEMS',
+          systemsSans: '& BACKEND',
+          aiSerif: 'AI &',
+          aiSans: 'INTELLIGENCE',
+        };
+
+  const allCapItems = t.capabilities.items.map((item, idx) => ({ idx, item }));
+  const mobileCapItems =
+    mobileFilter === 'systems' ? systemsItems : mobileFilter === 'ai' ? aiItems : allCapItems;
+
+  const renderCardBody = ({ item }, isPinned) => (
+    <>
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <h3 className="kx-display text-2xl sm:text-3xl leading-none">{item.title}</h3>
+        <span
+          className={`font-mono text-xs font-bold shrink-0 px-2 py-0.5 rounded-full ${
+            isPinned ? 'bg-[#D2FF00] text-[#11120E]' : 'bg-[#F2F2EC] text-[#282B1E]'
+          }`}
+        >
+          {item.num}
+        </span>
+      </div>
+      <p className={`text-sm leading-relaxed mb-3 ${isPinned ? 'text-[#B6BAAB]' : 'text-[#4D5142]'}`}>
+        {item.desc}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {item.stack.map((tech) => (
+          <span
+            key={tech}
+            className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] border ${
+              isPinned
+                ? 'bg-[#161812] border-[#F2F2EC]/15 text-[#D2FF00]'
+                : 'bg-[#F2F2EC] border-[#282B1E]/10 text-[#11120E]'
+            }`}
+          >
+            {tech}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+
+  const renderCapCard = ({ idx, item }, i, trackId) => {
+    const isPinned = pinnedCap === idx;
+    return (
+      <motion.button
+        key={item.num}
+        type="button"
+        onClick={() => {
+          setActiveTrack(trackId);
+          setPinnedCap(isPinned ? null : idx);
+        }}
+        aria-pressed={isPinned}
+        initial={prefersReduced ? false : { opacity: 0, y: 36, scale: 0.94, rotateX: 8 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ type: 'spring', stiffness: 230, damping: 24, delay: prefersReduced ? 0 : i * 0.06 }}
+        whileTap={prefersReduced ? undefined : { scale: 0.985 }}
+        style={{ transformPerspective: 1000 }}
+        className={`cap-pillar-card w-full text-left rounded-2xl p-5 border hover:-translate-y-0.5 transition-colors duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+          isPinned
+            ? 'bg-[#282B1E] text-[#F2F2EC] border-[#282B1E]'
+            : 'bg-white text-[#11120E] border-[#282B1E]/15 hover:border-[#11120E]'
+        }`}
+      >
+        {renderCardBody({ idx, item }, isPinned)}
+      </motion.button>
+    );
+  };
+
   return (
     <section
       id="capabilities"
       ref={sectionRef}
-      data-canvas-theme="accent"
-      className="relative isolate w-full bg-[#C92A1D] text-white kx-grid-accent pt-24 pb-16 md:pt-28 md:pb-20 lg:pt-28 lg:pb-24 px-4 sm:px-8 overflow-hidden"
+      data-canvas-theme="light"
+      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] py-16 md:py-28 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-x-clip"
     >
-      <div className="max-w-[1440px] mx-auto relative">
-        {/* Continuous Thread Top Apex Anchor */}
-        <div
-          data-thread-anchor="capabilities-apex"
-          className="mx-auto w-2 h-2 mb-6 md:mb-8 pointer-events-none"
-          aria-hidden="true"
-        />
+      <ContourField variant="stone" />
 
-        {/* Desktop Orbital Twin-Arc Interactive Composition */}
-        <div
-          onMouseLeave={() => setHoveredCap(null)}
-          className="hidden md:grid grid-cols-12 gap-4 lg:gap-6 items-center relative min-h-[460px] xl:min-h-[540px]"
-        >
-          {/* Twin Opposing SVG Elliptical Arcs + Flowing Active Signal */}
-          <svg
-            viewBox="0 0 1200 600"
-            fill="none"
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            preserveAspectRatio="none"
-            aria-hidden="true"
+      <div
+        data-thread-anchor="capabilities-top"
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute left-4 top-20 w-2 h-2"
+      />
+      <div
+        data-thread-anchor="capabilities-bottom"
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute left-4 bottom-8 w-2 h-2"
+      />
+
+      <div className="relative z-10 max-w-[1440px] mx-auto space-y-10 md:space-y-14">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="space-y-3">
+            <h2 className="kx-display text-[clamp(2.6rem,6vw,5.25rem)] leading-[0.86] text-[#11120E]">
+              <span className="block overflow-hidden pb-[0.04em]">
+                <span className="cap-line-inner block">{t.capabilities.headingLine1}</span>
+              </span>
+              <span className="block overflow-hidden pb-[0.06em] text-[#282B1E]">
+                <span className="cap-line-inner block ln-serif italic">
+                  {t.capabilities.headingLine2}
+                </span>
+              </span>
+            </h2>
+            <p className="text-sm sm:text-base text-[#4D5142] max-w-[54ch] leading-relaxed">
+              {t.capabilities.subtext}
+            </p>
+          </div>
+
+          <a
+            href="#contact"
+            onClick={handleCta}
+            className="dx-keycap-btn min-h-[44px] px-6 py-3 rounded-xl bg-[#D2FF00] text-[#11120E] hover:bg-white inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] w-fit shrink-0"
           >
-            <path
-              ref={leftArcRef}
-              d="M 405 32 C 352 155, 352 445, 405 568"
-              stroke="#FFFFFF"
-              strokeWidth={isLeftActive ? '2.5' : '2'}
-              strokeOpacity={isLeftActive ? '0.95' : '0.45'}
-              className="transition-[stroke-opacity,stroke-width] duration-200"
-            />
-            <path
-              ref={rightArcRef}
-              d="M 795 32 C 848 155, 848 445, 795 568"
-              stroke="#FFFFFF"
-              strokeWidth={isRightActive ? '2.5' : '2'}
-              strokeOpacity={isRightActive ? '0.95' : '0.45'}
-              className="transition-[stroke-opacity,stroke-width] duration-200"
-            />
+            <span>{t.capabilities.cta}</span>
+            <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
+          </a>
+        </div>
 
-            {isLeftActive && (
-              <path
-                d="M 405 32 C 352 155, 352 445, 405 568"
-                stroke="#FFFFFF"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                className="kx-arc-signal"
-              />
-            )}
-            {isRightActive && (
-              <path
-                d="M 795 32 C 848 155, 848 445, 795 568"
-                stroke="#FFFFFF"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                className="kx-arc-signal"
-              />
-            )}
-
-            <circle cx="405" cy="32" r="4" fill="#FFFFFF" />
-            <circle cx="405" cy="568" r="4" fill="#FFFFFF" />
-            <circle cx="795" cy="32" r="4" fill="#FFFFFF" />
-            <circle cx="795" cy="568" r="4" fill="#FFFFFF" />
-          </svg>
-
-          {/* Left 3 Interactive Orbital Nodes */}
-          <div className="col-span-4 space-y-8 xl:space-y-11 pr-2 lg:pr-6 relative z-10 text-right">
-            {leftItems.map((item, idx) => {
-              const globalIdx = idx;
-              const isSelected = effectiveCapIndex === globalIdx;
-              const isDimmed = effectiveCapIndex !== null && !isSelected;
+        {/* Mobile (< 768px): Scroll-Driven Sticky Depth-Stack Frame Motion Cards */}
+        <div className="md:hidden space-y-4">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white border border-[#282B1E]/15">
+            {[
+              { id: 'all', label: lang === 'id' ? 'SEMUA (6)' : 'ALL (6)' },
+              { id: 'systems', label: trackCopy.systemsSerif },
+              { id: 'ai', label: lang === 'id' ? 'AI & RISET' : 'AI & DATA' },
+            ].map((tab) => {
+              const isActive = mobileFilter === tab.id;
               return (
                 <button
-                  key={item.num}
+                  key={tab.id}
                   type="button"
-                  onClick={() => toggleCap(globalIdx)}
-                  onMouseEnter={() => setHoveredCap(globalIdx)}
-                  onFocus={() => setHoveredCap(globalIdx)}
-                  onBlur={() => setHoveredCap(null)}
-                  aria-pressed={pinnedCap === globalIdx}
-                  className="cap-orbital-left group block w-full text-right relative pr-2 lg:pr-8 py-1.5 min-h-[44px] rounded-xl cursor-pointer"
+                  onClick={() => setMobileFilter(tab.id)}
+                  aria-pressed={isActive}
+                  className={`relative min-h-[44px] px-2 py-2 rounded-xl font-mono text-[11px] font-semibold uppercase tracking-[0.04em] whitespace-nowrap transition-colors ${
+                    isActive ? 'text-[#D2FF00]' : 'text-[#4D5142] hover:text-[#11120E]'
+                  }`}
                 >
-                  <div
-                    className={`transition-opacity duration-200 ${
-                      isDimmed ? 'opacity-35 group-hover:opacity-100' : 'opacity-100'
-                    }`}
-                  >
-                    <span
+                  {isActive && (
+                    <motion.span
+                      layoutId="cap-mobile-track"
                       aria-hidden="true"
-                      className={`hidden lg:flex absolute right-0 top-2.5 w-3.5 h-3.5 rounded-full transition-transform duration-200 ${
-                        isSelected
-                          ? 'bg-white border-2 border-[#FFFFFF] ring-4 ring-white/40 scale-125'
-                          : 'bg-white border-4 border-[#C92A1D] ring-2 ring-white group-hover:scale-110'
-                      }`}
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 360, damping: 30 }
+                      }
+                      className="absolute inset-0 rounded-xl bg-[#282B1E]"
                     />
-                    <span className="font-mono text-xs font-semibold tracking-[0.1em] text-white/95 block mb-1">
-                      {item.num}
-                    </span>
-                    <h3 className="kx-display text-2xl lg:text-4xl text-white leading-none mb-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-white leading-relaxed max-w-[34ch] ml-auto">
-                      {item.desc}
-                    </p>
-                  </div>
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Center Focal Display Statement + Borderless Inline Stack Line + CTA */}
-          <div className="col-span-4 text-center px-2 relative z-10 space-y-5">
-            <h2 className="kx-display text-[clamp(2.5rem,4.6vw,5.25rem)] leading-[0.86] text-white">
-              <span className="block overflow-hidden pb-[0.04em]">
-                <span className="cap-line-inner block">{t.capabilities.headingLine1}</span>
-              </span>
-              <span className="block overflow-hidden pb-[0.04em] text-[#FFD8D2]">
-                <span className="cap-line-inner block">{t.capabilities.headingLine2}</span>
-              </span>
-            </h2>
-            <p className="cap-center-sub text-sm sm:text-base text-white leading-relaxed max-w-[34ch] mx-auto">
-              {t.capabilities.subtext}
-            </p>
-
-            {/* Borderless Minimal Inline Stack Readout */}
-            <div
-              aria-live="polite"
-              className="min-h-[24px] flex items-center justify-center px-2"
-            >
-              {activeCap && (
-                <p
-                  ref={readoutRef}
-                  className="font-mono text-xs uppercase tracking-[0.08em] text-[#FFD8D2] leading-snug"
-                >
-                  {activeCap.stack?.join(' / ')}
-                </p>
-              )}
-            </div>
-
-            <div className="cap-center-cta">
-              <a
-                href="#contact"
-                onClick={handleCta}
-                className="min-h-[44px] px-7 py-3 rounded-full border border-white text-white hover:bg-white hover:text-[#C92A1D] active:scale-[0.98] transition-colors inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em]"
-              >
-                <span>{t.capabilities.cta}</span>
-                <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-
-          {/* Right 3 Interactive Orbital Nodes */}
-          <div className="col-span-4 space-y-8 xl:space-y-11 pl-2 lg:pl-6 relative z-10 text-left">
-            {rightItems.map((item, idx) => {
-              const globalIdx = idx + 3;
-              const isSelected = effectiveCapIndex === globalIdx;
-              const isDimmed = effectiveCapIndex !== null && !isSelected;
+          <div className="space-y-4 pb-6">
+            {mobileCapItems.map((entry, mIdx) => {
+              const isPinned = pinnedCap === entry.idx;
               return (
-                <button
-                  key={item.num}
-                  type="button"
-                  onClick={() => toggleCap(globalIdx)}
-                  onMouseEnter={() => setHoveredCap(globalIdx)}
-                  onFocus={() => setHoveredCap(globalIdx)}
-                  onBlur={() => setHoveredCap(null)}
-                  aria-pressed={pinnedCap === globalIdx}
-                  className="cap-orbital-right group block w-full text-left relative pl-2 lg:pl-8 py-1.5 min-h-[44px] rounded-xl cursor-pointer"
+                <StickyCapCard
+                  key={`${mobileFilter}-${entry.item.num}`}
+                  index={mIdx}
+                  total={mobileCapItems.length}
+                  isPinned={isPinned}
+                  onClick={() => setPinnedCap(isPinned ? null : entry.idx)}
+                  prefersReduced={prefersReduced}
                 >
-                  <div
-                    className={`transition-opacity duration-200 ${
-                      isDimmed ? 'opacity-35 group-hover:opacity-100' : 'opacity-100'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`hidden lg:flex absolute left-0 top-2.5 w-3.5 h-3.5 rounded-full transition-transform duration-200 ${
-                        isSelected
-                          ? 'bg-white border-2 border-[#FFFFFF] ring-4 ring-white/40 scale-125'
-                          : 'bg-white border-4 border-[#C92A1D] ring-2 ring-white group-hover:scale-110'
-                      }`}
-                    />
-                    <span className="font-mono text-xs font-semibold tracking-[0.1em] text-white/95 block mb-1">
-                      {item.num}
-                    </span>
-                    <h3 className="kx-display text-2xl lg:text-4xl text-white leading-none mb-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-white leading-relaxed max-w-[34ch]">{item.desc}</p>
-                  </div>
-                </button>
+                  {renderCardBody(entry, isPinned)}
+                </StickyCapCard>
               );
             })}
           </div>
         </div>
 
-        {/* Mobile Interactive Numbered Stack */}
-        <div className="md:hidden space-y-8">
-          <div className="text-center space-y-4">
-            <h2 className="kx-display text-[clamp(2.8rem,12vw,4rem)] leading-[0.86] text-white">
-              <span className="block overflow-hidden pb-[0.04em]">
-                <span className="cap-line-inner block">{t.capabilities.headingLine1}</span>
-              </span>
-              <span className="block overflow-hidden pb-[0.04em] text-[#FFD8D2]">
-                <span className="cap-line-inner block">{t.capabilities.headingLine2}</span>
-              </span>
-            </h2>
-            <p className="cap-center-sub text-sm text-white leading-relaxed max-w-[42ch] mx-auto">
-              {t.capabilities.subtext}
-            </p>
+        {/* Dual Split Columns with Framer Motion Depth Cards + Animated SVG Telemetry Spine (Tablet & Desktop) */}
+        <div
+          ref={gridRef}
+          className="cap-dual-grid hidden md:grid relative grid-cols-1 md:grid-cols-2 gap-8 lg:gap-16"
+          style={{ perspective: '1200px' }}
+        >
+          {/* Central Jiro-Inspired Animated Dashed Telemetry Spine (Tablet & Desktop) */}
+          <div
+            aria-hidden="true"
+            className="hidden md:flex pointer-events-none absolute inset-y-4 left-1/2 -translate-x-1/2 w-6 lg:w-8 items-center justify-center z-0"
+          >
+            <svg viewBox="0 0 32 420" fill="none" className="w-8 h-full overflow-visible">
+              <path
+                id="cap-signal-spine"
+                d="M 16 8 C 24 115, 8 220, 16 320 C 20 365, 16 392, 16 412"
+                stroke="rgba(40, 43, 30, 0.25)"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+              />
+              {!prefersReduced && (
+                <circle r="4.5" fill="#D2FF00" stroke="#282B1E" strokeWidth="1.5">
+                  <animateMotion dur="3.6s" repeatCount="indefinite" rotate="auto">
+                    <mpath href="#cap-signal-spine" />
+                  </animateMotion>
+                </circle>
+              )}
+            </svg>
           </div>
 
-          <ol className="cap-mobile-list space-y-3">
-            {t.capabilities.items.map((item, idx) => {
-              const isOpen = pinnedCap === idx;
-              return (
-                <li key={item.num} className="cap-mobile-item border-t border-white/25 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleCap(idx)}
-                    aria-pressed={isOpen}
-                    className="w-full min-h-[44px] py-1.5 text-left flex items-start gap-4"
-                  >
-                    <span className="font-mono text-xs font-bold text-[#FFD8D2] pt-1 shrink-0">
-                      {item.num}
-                    </span>
-                    <div className="flex-1 space-y-1.5">
-                      <h3 className="kx-display text-2xl text-white leading-none">
-                        {item.title}
-                      </h3>
-                      <p className="text-sm text-white leading-relaxed">{item.desc}</p>
-                      {item.stack && isOpen && (
-                        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FFD8D2] pt-1">
-                          {item.stack.join(' / ')}
-                        </p>
-                      )}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div className="cap-center-cta text-center pt-2">
-            <a
-              href="#contact"
-              onClick={handleCta}
-              className="min-h-[44px] px-7 py-3 rounded-full border border-white text-white hover:bg-white hover:text-[#C92A1D] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em]"
+          {/* Left Track: Systems, Backend & Mobile */}
+          <div
+            ref={leftTrackRef}
+            onMouseEnter={() => setActiveTrack('systems')}
+            className={`relative z-10 space-y-5 transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              activeTrack === 'systems' ? 'opacity-100' : 'opacity-80 hover:opacity-100'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTrack('systems')}
+              aria-pressed={activeTrack === 'systems'}
+              className="group relative text-left w-full py-2 min-h-[44px] border-b border-[#282B1E]/15 flex flex-col items-start gap-1.5"
             >
-              <span>{t.capabilities.cta}</span>
-              <ArrowUpRight weight="bold" className="w-4 h-4" aria-hidden="true" />
-            </a>
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="ln-serif italic text-[1.75rem] sm:text-4xl text-[#282B1E] whitespace-nowrap">
+                  {trackCopy.systemsSerif}
+                </span>{' '}
+                <span className="kx-display text-[1.75rem] sm:text-4xl text-[#11120E] whitespace-nowrap">
+                  {trackCopy.systemsSans}
+                </span>
+              </span>
+              {activeTrack === 'systems' && (
+                <svg
+                  viewBox="0 0 260 22"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="pointer-events-none w-40 sm:w-48 h-4 shrink-0"
+                >
+                  <path
+                    d="M 4 14 C 60 3, 130 20, 256 7"
+                    stroke="#D2FF00"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    className="ln-brush-stroke"
+                  />
+                  <path
+                    d="M 4 14 C 60 3, 130 20, 256 7"
+                    stroke="#282B1E"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    className="ln-brush-stroke"
+                  />
+                </svg>
+              )}
+            </button>
+
+            <div className="space-y-4">
+              {systemsItems.map((entry, i) => renderCapCard(entry, i, 'systems'))}
+            </div>
+          </div>
+
+          {/* Right Track: AI, Vision & Blockchain */}
+          <div
+            ref={rightTrackRef}
+            onMouseEnter={() => setActiveTrack('ai')}
+            className={`relative z-10 space-y-5 transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              activeTrack === 'ai' ? 'opacity-100' : 'opacity-80 hover:opacity-100'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTrack('ai')}
+              aria-pressed={activeTrack === 'ai'}
+              className="group relative text-left w-full py-2 min-h-[44px] border-b border-[#282B1E]/15 flex flex-col items-start gap-1.5"
+            >
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="ln-serif italic text-[1.75rem] sm:text-4xl text-[#282B1E] whitespace-nowrap">
+                  {trackCopy.aiSerif}
+                </span>{' '}
+                <span className="kx-display text-[1.75rem] sm:text-4xl text-[#11120E] whitespace-nowrap">
+                  {trackCopy.aiSans}
+                </span>
+              </span>
+              {activeTrack === 'ai' && (
+                <svg
+                  viewBox="0 0 260 22"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="pointer-events-none w-40 sm:w-48 h-4 shrink-0"
+                >
+                  <path
+                    d="M 4 14 C 60 3, 130 20, 256 7"
+                    stroke="#D2FF00"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    className="ln-brush-stroke"
+                  />
+                  <path
+                    d="M 4 14 C 60 3, 130 20, 256 7"
+                    stroke="#282B1E"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    className="ln-brush-stroke"
+                  />
+                </svg>
+              )}
+            </button>
+
+            <div className="space-y-4">
+              {aiItems.map((entry, i) => renderCapCard(entry, i, 'ai'))}
+            </div>
           </div>
         </div>
       </div>

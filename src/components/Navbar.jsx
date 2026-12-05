@@ -1,34 +1,33 @@
 import React, { useState, useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X, ArrowUpRight } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
+import { useScrollControl } from '../context/ScrollControlContext';
+import { Z_INDEX } from '../constants/zIndex';
+import ContourField from './ContourField';
 
-function RollLink({ href, label, suffix, onClick, className = '' }) {
+function RollLink({ href, label, onClick, isActive = false, className = '' }) {
   return (
     <a
       href={href}
       onClick={onClick}
-      className={`kx-roll-link h-5 leading-5 text-xs font-semibold uppercase tracking-[0.08em] px-1 ${className}`}
+      aria-current={isActive ? 'location' : undefined}
+      className={`dx-dir-link kx-roll-link h-5 leading-5 text-xs font-semibold uppercase tracking-[0.08em] px-1 ${className}`}
     >
       <span className="kx-roll-track">
-        <span className="flex items-center gap-1 h-5 leading-5 whitespace-nowrap">
-          <span>{label}</span>
-          {suffix && <span className="opacity-75 font-mono text-[11px]">{suffix}</span>}
-        </span>
-        <span
-          aria-hidden="true"
-          className="flex items-center gap-1 h-5 leading-5 whitespace-nowrap"
-        >
-          <span>{label}</span>
-          {suffix && <span className="opacity-75 font-mono text-[11px]">{suffix}</span>}
+        <span className="flex items-center h-5 leading-5 whitespace-nowrap">{label}</span>
+        <span aria-hidden="true" className="flex items-center h-5 leading-5 whitespace-nowrap">
+          {label}
         </span>
       </span>
     </a>
   );
 }
 
-export default function Navbar({ activeTheme = 'light', onNavigate }) {
+export default function Navbar({ activeTheme = 'light', activeSection = 'hero', onNavigate }) {
   const { lang, setLang, t } = useLanguage();
+  const { lockScroll, unlockScroll } = useScrollControl();
+  const prefersReduced = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bandungTime, setBandungTime] = useState('');
@@ -36,12 +35,20 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
   const overlayRef = useRef(null);
   const menuBtnRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const sentinelRef = useRef(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 28);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const sentinel = sentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        setScrolled(!entries[0].isIntersecting);
+      },
+      { threshold: 0.01 }
+    );
+    obs.observe(sentinel);
+    return () => obs.disconnect();
   }, []);
 
   useEffect(() => {
@@ -65,40 +72,19 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
   }, []);
 
   useEffect(() => {
-    if (!menuOpen) return;
-
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!prefersReducedMotion && overlayRef.current) {
-      const ctx = gsap.context(() => {
-        gsap.fromTo(
-          overlayRef.current,
-          { clipPath: 'inset(0% 0% 100% 0%)' },
-          { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.48, ease: 'power4.inOut' }
-        );
-        gsap.fromTo(
-          '.kx-menu-item',
-          { opacity: 0, y: 24 },
-          { opacity: 1, y: 0, duration: 0.42, stagger: 0.045, delay: 0.16, ease: 'power3.out' }
-        );
-      }, overlayRef);
-
-      setTimeout(() => closeBtnRef.current?.focus(), 100);
-
-      return () => {
-        document.body.style.overflow = prevOverflow;
-        ctx.revert();
-      };
+    if (!menuOpen) {
+      unlockScroll('menu');
+      return;
     }
 
-    setTimeout(() => closeBtnRef.current?.focus(), 60);
+    lockScroll('menu');
+    const focusTimer = setTimeout(() => closeBtnRef.current?.focus(), 80);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      clearTimeout(focusTimer);
+      unlockScroll('menu');
     };
-  }, [menuOpen]);
+  }, [menuOpen, lockScroll, unlockScroll]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -125,133 +111,156 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
 
   const navItems = [
     { href: '#about', label: t.nav.about },
-    { href: '#projects', label: t.nav.projects },
-    { href: '#capabilities', label: t.nav.capabilities },
-    { href: '#process', label: t.nav.process },
     { href: '#experience', label: t.nav.experience },
+    { href: '#capabilities', label: t.nav.capabilities },
+    { href: '#projects', label: t.nav.projects },
+    { href: '#process', label: t.nav.process },
     { href: '#contact', label: t.nav.contact },
   ];
 
-  // Explicit high-contrast surface adaptation per active canvas theme (1 glass element max: scrolled header bar)
+  const normalizedActive = activeSection === 'manifesto' ? 'projects' : activeSection;
+
   const themeClasses = {
     light: {
       bar: scrolled
-        ? 'bg-white/90 backdrop-blur-md border-b border-[#0B0E1A]/10 text-[#0B0E1A]'
-        : 'bg-transparent text-[#0B0E1A]',
-      muted: 'text-[#4A5068]',
-      hover: 'hover:text-[#C92A1D]',
-      pillWrap: 'border-[#0B0E1A]/15 bg-white',
-      langActive: 'bg-[#0B0E1A] text-white',
-      langIdle: 'text-[#4A5068] hover:text-[#0B0E1A]',
-      menuBtn: 'border-[#0B0E1A]/25 text-[#0B0E1A] hover:border-[#C92A1D] hover:text-[#C92A1D]',
-    },
-    mist: {
-      bar: scrolled
-        ? 'bg-[#F5F4F0]/90 backdrop-blur-md border-b border-[#0B0E1A]/10 text-[#0B0E1A]'
-        : 'bg-transparent text-[#0B0E1A]',
-      muted: 'text-[#4A5068]',
-      hover: 'hover:text-[#C92A1D]',
-      pillWrap: 'border-[#0B0E1A]/15 bg-white',
-      langActive: 'bg-[#0B0E1A] text-white',
-      langIdle: 'text-[#4A5068] hover:text-[#0B0E1A]',
-      menuBtn: 'border-[#0B0E1A]/25 text-[#0B0E1A] hover:border-[#C92A1D] hover:text-[#C92A1D]',
+        ? 'bg-[#F2F2EC]/75 backdrop-blur-md border-b border-[#282B1E]/15 text-[#11120E]'
+        : 'bg-[#F2F2EC]/50 backdrop-blur-md border-b border-[#282B1E]/10 text-[#11120E]',
+      hover: 'hover:text-[#282B1E]',
+      pillWrap: 'border-[#282B1E]/25 bg-white/85',
+      langBgActive: 'bg-[#282B1E]',
+      langTextActive: 'text-[#D2FF00]',
+      langIdle: 'text-[#4D5142] hover:text-[#11120E]',
+      menuBtn: 'bg-white text-[#11120E] hover:bg-[#D2FF00]',
     },
     dark: {
       bar: scrolled
-        ? 'bg-[#080A12]/88 backdrop-blur-md border-b border-white/12 text-[#F8F9FC]'
-        : 'bg-transparent text-[#F8F9FC]',
-      muted: 'text-[#A3AAC2]',
-      hover: 'hover:text-[#FF5B4D]',
-      pillWrap: 'border-white/15 bg-[#111524]',
-      langActive: 'bg-[#F8F9FC] text-[#080A12]',
-      langIdle: 'text-[#A3AAC2] hover:text-white',
-      menuBtn: 'border-white/25 text-white hover:border-[#FF5B4D] hover:text-[#FF5B4D]',
+        ? 'bg-[#282B1E]/75 backdrop-blur-md border-b border-[#D2FF00]/20 text-[#F2F2EC]'
+        : 'bg-[#282B1E]/55 backdrop-blur-md text-[#F2F2EC]',
+      hover: 'hover:text-[#D2FF00]',
+      pillWrap: 'border-[#F2F2EC]/25 bg-[#161812]/85',
+      langBgActive: 'bg-[#D2FF00]',
+      langTextActive: 'text-[#11120E]',
+      langIdle: 'text-[#B6BAAB] hover:text-[#F2F2EC]',
+      menuBtn: 'bg-[#161812] text-[#F2F2EC] hover:bg-[#D2FF00] hover:text-[#11120E]',
     },
     accent: {
       bar: scrolled
-        ? 'bg-[#C92A1D]/92 backdrop-blur-md border-b border-white/20 text-white'
-        : 'bg-transparent text-white',
-      muted: 'text-white/90',
-      hover: 'hover:text-[#FFD8D2]',
-      pillWrap: 'border-white/30 bg-[#9E1F14]',
-      langActive: 'bg-white text-[#C92A1D]',
-      langIdle: 'text-white/90 hover:text-white',
-      menuBtn: 'border-white/40 text-white hover:bg-white hover:text-[#C92A1D]',
+        ? 'bg-[#D2FF00]/82 backdrop-blur-md border-b border-[#11120E]/20 text-[#11120E]'
+        : 'bg-[#D2FF00]/78 backdrop-blur-md text-[#11120E]',
+      hover: 'hover:opacity-75',
+      pillWrap: 'border-[#11120E]/25 bg-[#F2F2EC]/90',
+      langBgActive: 'bg-[#11120E]',
+      langTextActive: 'text-[#D2FF00]',
+      langIdle: 'text-[#282B1E] hover:text-[#11120E]',
+      menuBtn: 'bg-[#F2F2EC] text-[#11120E] hover:bg-[#11120E] hover:text-[#D2FF00]',
     },
   }[activeTheme] || {
-    bar: 'bg-white/90 backdrop-blur-md text-[#0B0E1A]',
-    muted: 'text-[#4A5068]',
-    hover: 'hover:text-[#C92A1D]',
-    pillWrap: 'border-[#0B0E1A]/15 bg-white',
-    langActive: 'bg-[#0B0E1A] text-white',
-    langIdle: 'text-[#4A5068] hover:text-[#0B0E1A]',
-    menuBtn: 'border-[#0B0E1A]/25 text-[#0B0E1A]',
+    bar: 'bg-[#F2F2EC]/75 backdrop-blur-md border-b border-[#282B1E]/15 text-[#11120E]',
+    hover: 'hover:text-[#282B1E]',
+    pillWrap: 'border-[#282B1E]/25 bg-white/85',
+    langBgActive: 'bg-[#282B1E]',
+    langTextActive: 'text-[#D2FF00]',
+    langIdle: 'text-[#4D5142] hover:text-[#11120E]',
+    menuBtn: 'bg-white text-[#11120E]',
   };
 
   return (
     <>
+      <div
+        ref={sentinelRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 w-px h-8"
+      />
+
       <header
-        className={`fixed top-0 inset-x-0 z-50 h-16 md:h-[72px] transition-colors duration-200 ${themeClasses.bar}`}
+        style={{ zIndex: Z_INDEX.NAVBAR }}
+        className={`fixed top-0 inset-x-0 h-16 md:h-[72px] ${themeClasses.bar}`}
       >
         <nav
           aria-label="Main Navigation"
-          className="max-w-[1440px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-4"
+          className="max-w-[1440px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-3"
         >
-          {/* Left: Brand */}
-          <div className="flex items-center gap-5 shrink-0">
+          <div className="flex items-center shrink-0">
             <a
               href="#hero"
               onClick={(e) => handleLinkClick(e, '#hero')}
-              className="kx-display text-2xl sm:text-3xl tracking-tight leading-none flex items-baseline gap-0.5 py-2 transition-colors duration-200"
+              className="kx-display text-2xl sm:text-3xl tracking-tight leading-none flex items-baseline gap-0.5 py-2"
             >
               <span>RAKA</span>
-              <span className={activeTheme === 'accent' ? 'text-[#FFD8D2]' : activeTheme === 'dark' ? 'text-[#FF5B4D]' : 'text-[#C92A1D]'}>
+              <span className={activeTheme === 'dark' ? 'text-[#D2FF00]' : 'text-[#282B1E]'}>
                 .
               </span>
             </a>
           </div>
 
-          {/* Center: Single-line Editorial Nav Links */}
           <div className="hidden lg:flex items-center gap-5">
-            {navItems.map((item) => (
-              <RollLink
-                key={item.href}
-                href={item.href}
-                label={item.label}
-                suffix={item.suffix}
-                onClick={(e) => handleLinkClick(e, item.href)}
-                className={`transition-colors ${themeClasses.hover}`}
-              />
-            ))}
+            {navItems.map((item) => {
+              const isActive = normalizedActive === item.href.slice(1);
+              const indicatorBg = activeTheme === 'dark' ? 'bg-[#D2FF00]' : 'bg-[#282B1E]';
+              return (
+                <div key={item.href} className="relative flex flex-col items-center py-1">
+                  <RollLink
+                    href={item.href}
+                    label={item.label}
+                    isActive={isActive}
+                    onClick={(e) => handleLinkClick(e, item.href)}
+                    className={`transition-colors ${themeClasses.hover}`}
+                  />
+                  <div className="relative mt-1 h-[2px] w-full" aria-hidden="true">
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-active-underline"
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 380, damping: 32 }
+                        }
+                        className={`block h-full w-full rounded-full ${indicatorBg}`}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          {/* Right: Language Switch + Menu Trigger */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <div
-              className={`inline-flex items-center p-1 rounded-full border text-[11px] font-mono transition-colors duration-200 ${themeClasses.pillWrap}`}
+              className={`inline-flex items-center p-1 rounded-full border text-[11px] font-mono ${themeClasses.pillWrap}`}
               role="group"
               aria-label="Language switch"
             >
-              <button
-                type="button"
-                onClick={() => setLang('id')}
-                aria-pressed={lang === 'id'}
-                className={`min-w-[34px] min-h-[32px] px-2.5 rounded-full font-semibold transition-colors duration-200 ${
-                  lang === 'id' ? themeClasses.langActive : themeClasses.langIdle
-                }`}
-              >
-                ID
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                aria-pressed={lang === 'en'}
-                className={`min-w-[34px] min-h-[32px] px-2.5 rounded-full font-semibold transition-colors duration-200 ${
-                  lang === 'en' ? themeClasses.langActive : themeClasses.langIdle
-                }`}
-              >
-                EN
-              </button>
+              {[
+                { code: 'id', label: 'ID' },
+                { code: 'en', label: 'EN' },
+              ].map((opt) => {
+                const isSelected = lang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => setLang(opt.code)}
+                    aria-pressed={isSelected}
+                    className={`relative min-w-[34px] min-h-[34px] px-2.5 rounded-full font-semibold ${
+                      isSelected ? themeClasses.langTextActive : themeClasses.langIdle
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="nav-lang-pill"
+                        aria-hidden="true"
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 380, damping: 32 }
+                        }
+                        className={`absolute inset-0 rounded-full ${themeClasses.langBgActive}`}
+                      />
+                    )}
+                    <span className="relative z-10">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <button
@@ -260,177 +269,294 @@ export default function Navbar({ activeTheme = 'light', onNavigate }) {
               onClick={() => setMenuOpen(true)}
               aria-label={t.nav.menuAria}
               aria-expanded={menuOpen}
-              className={`min-h-[44px] px-3.5 sm:px-4 rounded-full border inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.08em] transition-colors duration-200 active:scale-[0.98] ${themeClasses.menuBtn}`}
+              className={`${
+                activeTheme === 'dark' ? 'dx-keycap-btn-dark' : 'dx-keycap-btn'
+              } min-w-[44px] min-h-[42px] px-3 sm:px-3.5 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] ${
+                themeClasses.menuBtn
+              }`}
             >
               <span className="flex flex-col items-end gap-[3.5px] w-4" aria-hidden="true">
                 <span className="w-full h-[1.5px] bg-current" />
                 <span className="w-2/3 h-[1.5px] bg-current" />
-                <span className="w-full h-[1.5px] bg-current" />
               </span>
-              <span>{t.nav.menuLabel}</span>
+              <span className="hidden sm:inline">{t.nav.menuLabel}</span>
             </button>
           </div>
         </nav>
       </header>
 
-      {/* Full-Screen Swiss Signal Vermilion Navigation Overlay */}
-      {menuOpen && (
-        <div
-          ref={overlayRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation Overlay"
-          className="fixed inset-0 z-[80] bg-[#C92A1D] text-white kx-grid-accent overflow-y-auto"
-        >
-          <div className="max-w-[1440px] mx-auto min-h-[100dvh] px-4 sm:px-8 py-5 flex flex-col justify-between gap-10">
-            {/* Top Bar */}
-            <div className="flex items-center justify-between h-14">
-              <span className="kx-display text-3xl tracking-tight text-white">
-                RAKA ALPIANSYAH
-              </span>
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            key="nav-overlay"
+            ref={overlayRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation Overlay"
+            style={{ zIndex: Z_INDEX.MENU_OVERLAY }}
+            initial={
+              prefersReduced
+                ? { opacity: 0 }
+                : { clipPath: 'ellipse(125% 0% at 50% 0%)', opacity: 0.96 }
+            }
+            animate={
+              prefersReduced
+                ? { opacity: 1 }
+                : { clipPath: 'ellipse(150% 140% at 50% 25%)', opacity: 1 }
+            }
+            exit={
+              prefersReduced
+                ? { opacity: 0 }
+                : { clipPath: 'ellipse(125% 0% at 50% 0%)', opacity: 0.92 }
+            }
+            transition={{
+              duration: prefersReduced ? 0.14 : 0.54,
+              ease: [0.76, 0, 0.24, 1],
+            }}
+            className="fixed inset-0 bg-[#282B1E] text-[#F2F2EC] overflow-y-auto"
+          >
+            <ContourField variant="olive" className="fixed opacity-95" />
 
-              <button
-                ref={closeBtnRef}
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  menuBtnRef.current?.focus();
-                }}
-                aria-label={t.nav.closeAria}
-                className="min-h-[44px] px-4 rounded-full border border-white/40 text-white hover:bg-white hover:text-[#C92A1D] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] transition-colors"
-              >
-                <X weight="bold" className="w-4 h-4" aria-hidden="true" />
-                <span>{t.nav.closeLabel}</span>
-              </button>
-            </div>
+            <div className="relative z-10 max-w-[1440px] mx-auto min-h-[100dvh] px-4 sm:px-8 pt-4 pb-6 sm:py-6 flex flex-col justify-between gap-4 sm:gap-8">
+              <div className="flex items-center justify-between h-12 sm:h-14">
+                <span className="kx-display text-2xl sm:text-3xl tracking-tight text-[#F2F2EC]">
+                  RAKA<span className="text-[#D2FF00]">.</span> ALPIANSYAH
+                </span>
 
-            {/* Main Links + Metadata */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 my-auto py-4">
-              <div className="lg:col-span-7 flex flex-col gap-2">
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-white/90 mb-2">
-                  {t.nav.navigationHeading}
-                </p>
-                {navItems.map((item, idx) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    onClick={(e) => handleLinkClick(e, item.href)}
-                    className="kx-menu-item group flex items-baseline gap-4 sm:gap-6 py-2 border-b border-white/20 hover:border-white transition-colors"
-                  >
-                    <span className="font-mono text-xs sm:text-sm text-white/90 tabular-nums">
-                      0{idx + 1}
-                    </span>
-                    <span className="kx-display text-5xl sm:text-6xl md:text-7xl text-white group-hover:translate-x-2 transition-transform duration-200">
-                      {item.label}
-                    </span>
-                    <ArrowUpRight
-                      weight="bold"
-                      className="w-6 h-6 text-white ml-auto opacity-75 group-hover:opacity-100 group-hover:translate-x-1 group-hover:-translate-y-1 transition-all"
-                      aria-hidden="true"
-                    />
-                  </a>
-                ))}
+                <button
+                  ref={closeBtnRef}
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    menuBtnRef.current?.focus();
+                  }}
+                  aria-label={t.nav.closeAria}
+                  className="dx-keycap-btn-dark min-w-[44px] min-h-[44px] px-4 rounded-xl bg-[#D2FF00] text-[#11120E] hover:bg-white inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.08em]"
+                >
+                  <X weight="bold" className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.nav.closeLabel}</span>
+                </button>
               </div>
 
-              <div className="lg:col-span-5 flex flex-col justify-between gap-8 lg:pl-8 lg:border-l border-white/20">
-                <div className="space-y-6">
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.12em] text-white/90 mb-2">
-                      {t.nav.softwareEngineer}
-                    </p>
-                    <p className="text-lg font-medium text-white">{t.nav.available}</p>
-                    <p className="text-sm text-white/90 mt-1">{t.nav.location}</p>
-                  </div>
-
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.12em] text-white/90 mb-2">
-                      Direct Email
-                    </p>
-                    <a
-                      href="mailto:rakaalpiansyah@gmail.com"
-                      className="text-xl sm:text-2xl font-semibold underline underline-offset-4 text-white hover:text-[#FFD8D2] transition-colors break-all"
-                    >
-                      rakaalpiansyah@gmail.com
-                    </a>
-                  </div>
-
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.12em] text-white/90 mb-3">
-                      {t.nav.socialHeading}
-                    </p>
-                    <div className="flex flex-wrap gap-2.5">
-                      {[
-                        {
-                          name: 'GitHub',
-                          ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
-                          href: 'https://github.com/rakaalpiansyah',
-                        },
-                        {
-                          name: 'LinkedIn',
-                          ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
-                          href: 'https://www.linkedin.com/in/rakaalpiansyah',
-                        },
-                        {
-                          name: 'Instagram',
-                          ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
-                          href: 'https://www.instagram.com/vcols_/',
-                        },
-                      ].map((soc) => (
-                        <a
-                          key={soc.name}
-                          href={soc.href}
-                          target="_blank"
-                          rel="me noopener noreferrer"
-                          aria-label={soc.ariaLabel}
-                          title={soc.ariaLabel}
-                          className="min-h-[44px] px-4 rounded-full border border-white/35 text-white hover:bg-white hover:text-[#C92A1D] inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] transition-colors"
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 my-auto py-1">
+                <div className="lg:col-span-7 flex flex-col gap-1">
+                  <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
+                    {t.nav.navigationHeading}
+                  </p>
+                  {navItems.map((item, idx) => {
+                    const isActiveRoute = item.href === `#${normalizedActive}`;
+                    return (
+                      <motion.a
+                        key={item.href}
+                        href={item.href}
+                        onClick={(e) => handleLinkClick(e, item.href)}
+                        aria-current={isActiveRoute ? 'location' : undefined}
+                        initial={prefersReduced ? false : { opacity: 0, y: 36 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          prefersReduced
+                            ? undefined
+                            : { opacity: 0, y: -18, transition: { duration: 0.18 } }
+                        }
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : {
+                                type: 'spring',
+                                stiffness: 260,
+                                damping: 24,
+                                delay: 0.12 + idx * 0.045,
+                              }
+                        }
+                        className="kx-menu-item group flex items-baseline gap-4 sm:gap-6 py-1.5 sm:py-2 border-b border-[#F2F2EC]/15 hover:border-[#D2FF00] transition-colors"
+                      >
+                        <span
+                          className={`font-mono text-xs sm:text-sm tabular-nums ${
+                            isActiveRoute ? 'text-[#D2FF00] font-bold' : 'text-[#B6BAAB]'
+                          }`}
                         >
-                          <span>{soc.name}</span>
-                          <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
-                        </a>
-                      ))}
+                          0{idx + 1}
+                        </span>
+                        <span className="relative inline-block">
+                          <span
+                            className={`kx-display text-4xl sm:text-6xl md:text-7xl transition-transform duration-200 inline-block ${
+                              isActiveRoute
+                                ? 'text-[#D2FF00]'
+                                : 'text-[#F2F2EC] group-hover:translate-x-2 group-hover:text-[#D2FF00]'
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                          {isActiveRoute && (
+                            <svg
+                              viewBox="0 0 320 28"
+                              fill="none"
+                              preserveAspectRatio="none"
+                              aria-hidden="true"
+                              className="pointer-events-none absolute -left-2 -right-2 top-1/2 -translate-y-1/2 w-[calc(100%+16px)] h-7"
+                            >
+                              <path
+                                d="M 4 16 C 72 6, 130 24, 198 11 C 242 3, 280 20, 316 12"
+                                stroke="#D2FF00"
+                                strokeWidth="3.5"
+                                strokeLinecap="round"
+                                className="kx-route-strike"
+                              />
+                            </svg>
+                          )}
+                        </span>
+                        <ArrowUpRight
+                          weight="bold"
+                          className="w-5 h-5 sm:w-6 sm:h-6 text-[#B6BAAB] ml-auto opacity-75 group-hover:text-[#D2FF00] group-hover:opacity-100 group-hover:translate-x-1 group-hover:-translate-y-1 transition-all"
+                          aria-hidden="true"
+                        />
+                      </motion.a>
+                    );
+                  })}
+                </div>
+
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? undefined : { opacity: 0, y: 12, transition: { duration: 0.16 } }}
+                  transition={prefersReduced ? { duration: 0 } : { duration: 0.35, delay: 0.18 }}
+                  className="lg:col-span-5 flex flex-col justify-between gap-4 sm:gap-6 lg:pl-8 lg:border-l border-[#F2F2EC]/15"
+                >
+                  <div className="hidden lg:grid grid-cols-2 gap-2.5" aria-hidden="true">
+                    {[
+                      './projects/meeting-ai.jpg',
+                      './projects/agritrace-chain.jpg',
+                      './projects/plantvillage-ai.jpg',
+                      './projects/royale-essence.png',
+                    ].map((src, gIdx) => (
+                      <motion.div
+                        key={src}
+                        initial={prefersReduced ? false : { opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 240, damping: 22, delay: 0.22 + gIdx * 0.05 }
+                        }
+                        className="aspect-[16/10] rounded-xl overflow-hidden border border-[#F2F2EC]/15 bg-[#161812] group"
+                      >
+                        <img
+                          src={src}
+                          alt=""
+                          loading="lazy"
+                          fetchpriority="low"
+                          decoding="async"
+                          className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </motion.div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-4 sm:space-y-5">
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
+                        {t.nav.softwareEngineer}
+                      </p>
+                      <p className="text-base sm:text-lg font-medium text-[#F2F2EC]">
+                        {t.nav.available}
+                      </p>
+                      <p className="text-xs sm:text-sm text-[#B6BAAB] mt-0.5">{t.nav.location}</p>
+                    </div>
+
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
+                        Direct Email
+                      </p>
+                      <a
+                        href="mailto:rakaalpiansyah@gmail.com"
+                        className="dx-dir-link text-lg sm:text-2xl font-semibold text-[#D2FF00] hover:text-white transition-colors break-all"
+                      >
+                        rakaalpiansyah@gmail.com
+                      </a>
+                    </div>
+
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#B6BAAB] mb-2">
+                        {t.nav.socialHeading}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          {
+                            name: 'GitHub',
+                            ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
+                            href: 'https://github.com/rakaalpiansyah',
+                          },
+                          {
+                            name: 'LinkedIn',
+                            ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
+                            href: 'https://www.linkedin.com/in/rakaalpiansyah',
+                          },
+                          {
+                            name: 'Instagram',
+                            ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
+                            href: 'https://www.instagram.com/vcols_/',
+                          },
+                        ].map((soc) => (
+                          <a
+                            key={soc.name}
+                            href={soc.href}
+                            target="_blank"
+                            rel="me noopener noreferrer"
+                            aria-label={soc.ariaLabel}
+                            title={soc.ariaLabel}
+                            className="min-h-[44px] px-4 rounded-full border border-[#F2F2EC]/25 bg-[#161812] text-[#F2F2EC] hover:border-[#D2FF00] hover:bg-[#D2FF00] hover:text-[#11120E] inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] transition-colors"
+                          >
+                            <span>{soc.name}</span>
+                            <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                          </a>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/20">
-                  <div>
-                    <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-white/85 block">
-                      {t.nav.localTimeLabel}
-                    </span>
-                    <span className="font-mono text-sm font-semibold tabular-nums text-white">
-                      {bandungTime}
-                    </span>
-                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#F2F2EC]/15">
+                    <div>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#B6BAAB] block">
+                        {t.nav.localTimeLabel}
+                      </span>
+                      <span className="font-mono text-sm font-semibold tabular-nums text-[#F2F2EC]">
+                        {bandungTime}
+                      </span>
+                    </div>
 
-                  <div className="inline-flex items-center p-1 rounded-full bg-[#9E1F14] border border-white/30 text-xs font-mono">
-                    <button
-                      type="button"
-                      onClick={() => setLang('id')}
-                      aria-pressed={lang === 'id'}
-                      className={`min-h-[36px] px-3 rounded-full font-semibold transition-colors ${
-                        lang === 'id' ? 'bg-white text-[#C92A1D]' : 'text-white/90 hover:text-white'
-                      }`}
-                    >
-                      ID
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLang('en')}
-                      aria-pressed={lang === 'en'}
-                      className={`min-h-[36px] px-3 rounded-full font-semibold transition-colors ${
-                        lang === 'en' ? 'bg-white text-[#C92A1D]' : 'text-white/90 hover:text-white'
-                      }`}
-                    >
-                      EN
-                    </button>
+                    <div className="inline-flex items-center p-1 rounded-full bg-[#161812] border border-[#F2F2EC]/20 text-xs font-mono">
+                      <button
+                        type="button"
+                        onClick={() => setLang('id')}
+                        aria-pressed={lang === 'id'}
+                        className={`min-h-[36px] px-3 rounded-full font-semibold transition-colors ${
+                          lang === 'id'
+                            ? 'bg-[#D2FF00] text-[#11120E]'
+                            : 'text-[#B6BAAB] hover:text-white'
+                        }`}
+                      >
+                        ID
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLang('en')}
+                        aria-pressed={lang === 'en'}
+                        className={`min-h-[36px] px-3 rounded-full font-semibold transition-colors ${
+                          lang === 'en'
+                            ? 'bg-[#D2FF00] text-[#11120E]'
+                            : 'text-[#B6BAAB] hover:text-white'
+                        }`}
+                      >
+                        EN
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </motion.div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

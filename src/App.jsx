@@ -2,29 +2,54 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
+import Preloader from './components/Preloader';
 import CustomCursor from './components/CustomCursor';
 import KineticThread from './components/KineticThread';
 import Navbar from './components/Navbar';
+import FloatingQuickPill from './components/FloatingQuickPill';
+import CaseStudyDrawer from './components/CaseStudyDrawer';
 import Hero from './components/Hero';
 import About from './components/About';
-import Projects from './components/Projects';
-import Capabilities from './components/Capabilities';
-import EngineeringManifesto from './components/EngineeringManifesto';
-import Process from './components/Process';
 import Experience from './components/Experience';
+import Capabilities from './components/Capabilities';
+import Projects from './components/Projects';
+import Process from './components/Process';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import CurvedTransition from './components/CurvedTransition';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { ScrollControlProvider, useScrollControl } from './context/ScrollControlContext';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 function PortfolioShell() {
   const wrapperRef = useRef(null);
-  const lenisRef = useRef(null);
+  const topSentinelRef = useRef(null);
+  const syncThemeFnRef = useRef(null);
   const [activeTheme, setActiveTheme] = useState('light');
+  const [activeSection, setActiveSection] = useState('hero');
+  const [preloaderDone, setPreloaderDone] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+    if (
+      typeof navigator !== 'undefined' &&
+      /bot|crawl|spider|slurp|googlebot|bingbot|yandex|duckduckbot|baiduspider|lighthouse|pagespeed|gtmetrix|facebookexternalhit|linkedinbot|whatsapp|twitterbot|applebot|perplexity|claudebot|gptbot|oai-searchbot/i.test(
+        navigator.userAgent || ''
+      )
+    ) {
+      return true;
+    }
+    try {
+      return sessionStorage.getItem('raka_preloader_done') === '1';
+    } catch (err) {
+      return false;
+    }
+  });
   const { lang, t } = useLanguage();
+  const { lenisRef, scrollToTarget, scrollToTop } = useScrollControl();
 
-  // Initialize Lenis smooth scroll synced cleanly to GSAP ScrollTrigger
+  // Initialize Lenis smooth scroll synced to GSAP ScrollTrigger
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
@@ -39,17 +64,19 @@ function PortfolioShell() {
         if (isDisposed) return;
 
         const lenis = new Lenis({
-          duration: 1.1,
+          duration: 0.9,
           easing: (x) => Math.min(1, 1.001 - Math.pow(2, -10 * x)),
           orientation: 'vertical',
           gestureOrientation: 'vertical',
           smoothWheel: true,
-          wheelMultiplier: 1,
-          touchMultiplier: 1.4,
+          wheelMultiplier: 0.95,
+          touchMultiplier: 1.2,
         });
 
         lenisRef.current = lenis;
-        lenis.on('scroll', ScrollTrigger.update);
+        lenis.on('scroll', () => {
+          ScrollTrigger.update();
+        });
 
         updateLenis = (time) => {
           lenis.raf(time * 1000);
@@ -72,96 +99,130 @@ function PortfolioShell() {
         lenisRef.current = null;
       }
     };
-  }, []);
+  }, [lenisRef]);
 
-  // Track active canvas theme for Navbar & Cursor + keep ScrollTrigger aligned after fonts/lang changes
+  // Sync active canvas theme & section ID using pin-spacer bounds + Lenis scroll callback
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
 
-    const themeSections = Array.from(wrapper.querySelectorAll('[data-canvas-theme]'));
-    const triggers = themeSections.map((sec) => {
-      const theme = sec.getAttribute('data-canvas-theme') || 'light';
-      const triggerEl = sec.closest('.pin-spacer') || sec;
+    const syncActiveCanvas = () => {
+      const themeSections = Array.from(wrapper.querySelectorAll('[data-canvas-theme]'));
+      const probeY = 36;
+
+      for (const sec of themeSections) {
+        const host = sec.closest('.pin-spacer') || sec;
+        const rect = host.getBoundingClientRect();
+        if (rect.top <= probeY && rect.bottom > probeY) {
+          const nextTheme = sec.getAttribute('data-canvas-theme') || 'light';
+          const nextId = sec.getAttribute('id') || 'hero';
+          setActiveTheme((prev) => (prev === nextTheme ? prev : nextTheme));
+          setActiveSection((prev) => (prev === nextId ? prev : nextId));
+          return;
+        }
+      }
+
+      if (window.scrollY < 40 && themeSections[0]) {
+        setActiveTheme(themeSections[0].getAttribute('data-canvas-theme') || 'light');
+        setActiveSection(themeSections[0].getAttribute('id') || 'hero');
+      }
+    };
+
+    let rafId = null;
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        syncActiveCanvas();
+      });
+    };
+
+    syncThemeFnRef.current = scheduleSync;
+
+    const triggers = Array.from(wrapper.querySelectorAll('[data-canvas-theme]')).map((sec) => {
       return ScrollTrigger.create({
-        trigger: triggerEl,
-        start: 'top 72px',
-        end: 'bottom 72px',
-        onEnter: () => setActiveTheme(theme),
-        onEnterBack: () => setActiveTheme(theme),
+        trigger: sec,
+        start: 'top 36px',
+        end: 'bottom 36px',
+        onToggle: (self) => {
+          if (self.isActive) scheduleSync();
+        },
       });
     });
+
+    syncActiveCanvas();
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    window.addEventListener('kx-theme-change', scheduleSync);
+    ScrollTrigger.addEventListener('refresh', scheduleSync);
+    ScrollTrigger.addEventListener('scrollEnd', scheduleSync);
 
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
         ScrollTrigger.refresh();
+        scheduleSync();
       });
     }
 
-    const refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 120);
+    const refreshTimer = setTimeout(() => {
+      ScrollTrigger.refresh();
+      scheduleSync();
+    }, 160);
 
     return () => {
       clearTimeout(refreshTimer);
+      if (rafId) cancelAnimationFrame(rafId);
+      syncThemeFnRef.current = null;
       triggers.forEach((st) => st.kill());
+      window.removeEventListener('resize', scheduleSync);
+      window.removeEventListener('kx-theme-change', scheduleSync);
+      ScrollTrigger.removeEventListener('refresh', scheduleSync);
+      ScrollTrigger.removeEventListener('scrollEnd', scheduleSync);
     };
   }, [lang]);
-
-  const scrollToTarget = (selectorOrEl) => {
-    const target =
-      typeof selectorOrEl === 'string' ? document.querySelector(selectorOrEl) : selectorOrEl;
-    if (!target) return;
-
-    const host = target.closest('.pin-spacer') || target;
-    const targetY = Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY));
-
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(targetY, { duration: 1.05 });
-    } else {
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
-    }
-  };
-
-  const scrollToY = (yPos) => {
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(yPos, { duration: 0.9 });
-    } else {
-      window.scrollTo({ top: yPos, behavior: 'smooth' });
-    }
-  };
-
-  const scrollToTop = () => {
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(0, { duration: 1.15 });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
 
   return (
     <div
       ref={wrapperRef}
-      className="relative min-h-screen w-full overflow-x-clip bg-white text-[#0B0E1A]"
+      className="relative min-h-screen w-full overflow-x-clip bg-[#F2F2EC] text-[#11120E]"
     >
+      <div
+        ref={topSentinelRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 w-px h-[180px]"
+      />
+
+      <Preloader onComplete={() => setPreloaderDone(true)} />
+
       <a href="#main-content" className="skip-link">
         {t.skipToContent}
       </a>
 
       <CustomCursor activeTheme={activeTheme} />
       <KineticThread wrapperRef={wrapperRef} activeTheme={activeTheme} lang={lang} />
-      <Navbar activeTheme={activeTheme} onNavigate={scrollToTarget} />
+      <Navbar
+        activeTheme={activeTheme}
+        activeSection={activeSection}
+        onNavigate={scrollToTarget}
+      />
+      <FloatingQuickPill topSentinelRef={topSentinelRef} />
 
       <main id="main-content" className="relative z-10 w-full">
-        <Hero onNavigate={scrollToTarget} />
+        <Hero onNavigate={scrollToTarget} ready={preloaderDone} />
+        <CurvedTransition fromColor="#F2F2EC" toColor="#282B1E" />
         <About />
-        <Projects scrollToY={scrollToY} />
-        <Capabilities onNavigate={scrollToTarget} />
-        <EngineeringManifesto onNavigate={scrollToTarget} />
-        <Process />
+        <CurvedTransition fromColor="#282B1E" toColor="#F2F2EC" />
         <Experience />
+        <Capabilities onNavigate={scrollToTarget} />
+        <CurvedTransition fromColor="#F2F2EC" toColor="#11120E" />
+        <Projects />
+        <CurvedTransition fromColor="#11120E" toColor="#F2F2EC" />
+        <Process />
         <Contact />
       </main>
 
       <Footer onNavigate={scrollToTarget} onScrollTop={scrollToTop} />
+
+      <CaseStudyDrawer />
     </div>
   );
 }
@@ -169,7 +230,9 @@ function PortfolioShell() {
 export default function App() {
   return (
     <LanguageProvider>
-      <PortfolioShell />
+      <ScrollControlProvider>
+        <PortfolioShell />
+      </ScrollControlProvider>
     </LanguageProvider>
   );
 }
