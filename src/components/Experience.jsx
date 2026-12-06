@@ -141,17 +141,18 @@ export default function Experience() {
 
       gsap.fromTo(
         '.exp-toolkit-panel',
-        { y: 34, opacity: 0 },
+        { y: 48, scale: 0.955, opacity: 0.25 },
         {
           y: 0,
+          scale: 1,
           opacity: 1,
-          duration: 0.85,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
+          ease: 'power2.out',
           scrollTrigger: {
             trigger: '.exp-toolkit-panel',
-            start: 'top 88%',
-            once: true,
+            start: 'top 94%',
+            end: 'top 52%',
+            scrub: 0.45,
+            onLeave: () => gsap.set('.exp-toolkit-panel', { clearProps: 'transform,opacity' }),
           },
         }
       );
@@ -456,7 +457,7 @@ export default function Experience() {
       id="experience"
       ref={sectionRef}
       data-canvas-theme="light"
-      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] border-t border-[#282B1E]/15 overflow-x-clip"
+      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] overflow-x-clip"
     >
       <ContourField variant="stone" />
 

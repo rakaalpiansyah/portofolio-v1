@@ -102,7 +102,10 @@ export default function StickyCollage() {
   const { t } = useLanguage();
   const wrapRef = useRef(null);
   const starRef = useRef(null);
+  const line1Ref = useRef(null);
+  const line2Ref = useRef(null);
   const cardRefs = useRef([]);
+  const imgRefs = useRef([]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -111,9 +114,9 @@ export default function StickyCollage() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 768px)', () => {
+    const setupCollageScroll = (driftRange, isMobile) => {
       const ctx = gsap.context(() => {
-        if (starRef.current) {
+        if (!isMobile && starRef.current) {
           gsap.fromTo(
             starRef.current,
             { rotate: -22, y: 12 },
@@ -131,53 +134,94 @@ export default function StickyCollage() {
           );
         }
 
+        if (line1Ref.current) {
+          gsap.fromTo(
+            line1Ref.current,
+            { xPercent: -driftRange },
+            {
+              xPercent: driftRange,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: wrap,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.6,
+              },
+            }
+          );
+        }
+
+        if (line2Ref.current) {
+          gsap.fromTo(
+            line2Ref.current,
+            { xPercent: driftRange },
+            {
+              xPercent: -driftRange,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: wrap,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.6,
+              },
+            }
+          );
+        }
+
         cardRefs.current.forEach((el, idx) => {
           if (!el) return;
           const plate = COLLAGE_PLATES[idx];
-          gsap.fromTo(
-            el,
-            { y: plate.fromY },
-            {
-              y: plate.toY,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: el,
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: 0.85,
-              },
-            }
-          );
+          const rotDeg = parseFloat(plate.rot) || 0;
+          const fromY = isMobile ? (idx % 2 === 0 ? 14 : -14) : plate.fromY;
+          const toY = isMobile ? (idx % 2 === 0 ? -14 : 14) : plate.toY;
+
+          const cardTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 96%',
+              end: 'bottom top',
+              scrub: 0.65,
+            },
+          });
+
+          cardTl
+            .fromTo(
+              el,
+              { y: fromY + 40, scale: 0.86, opacity: 0.2, rotate: rotDeg * 2.2 },
+              { y: 0, scale: 1, opacity: 1, rotate: rotDeg, duration: 0.42, ease: 'power2.out' }
+            )
+            .to(el, { y: toY, rotate: rotDeg * -0.4, duration: 0.58, ease: 'none' });
+
+          const imgEl = imgRefs.current[idx];
+          if (imgEl) {
+            gsap.fromTo(
+              imgEl,
+              { yPercent: -6 },
+              {
+                yPercent: 6,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: el,
+                  start: 'top bottom',
+                  end: 'bottom top',
+                  scrub: 0.65,
+                },
+              }
+            );
+          }
         });
       }, wrap);
 
-      return () => ctx.revert();
-    });
-
-    mm.add('(max-width: 767px)', () => {
-      const ctx = gsap.context(() => {
+      return () => {
+        ctx.revert();
         cardRefs.current.forEach((el, idx) => {
-          if (!el) return;
-          const dir = idx % 2 === 0 ? 1 : -1;
-          gsap.fromTo(
-            el,
-            { y: 14 * dir },
-            {
-              y: -14 * dir,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: el,
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: 0.7,
-              },
-            }
-          );
+          if (el) el.style.transform = `rotate(${COLLAGE_PLATES[idx].rot})`;
         });
-      }, wrap);
+      };
+    };
 
-      return () => ctx.revert();
-    });
+    mm.add('(min-width: 768px)', () => setupCollageScroll(7, false));
+    mm.add('(max-width: 767px)', () => setupCollageScroll(4, true));
 
     return () => mm.revert();
   }, []);
@@ -204,8 +248,13 @@ export default function StickyCollage() {
           </div>
 
           <h3 className="kx-display text-[clamp(3.2rem,9.5vw,8.5rem)] leading-[0.84] tracking-[-0.03em] text-[#282B1E]/25">
-            <span className="block">{t.collage.stickyLine1}</span>
-            <span className="block ln-serif italic text-[#282B1E]/40 pb-1">
+            <span ref={line1Ref} className="block will-change-transform">
+              {t.collage.stickyLine1}
+            </span>
+            <span
+              ref={line2Ref}
+              className="block ln-serif italic text-[#282B1E]/40 pb-1 will-change-transform"
+            >
               {t.collage.stickyLine2}
             </span>
           </h3>
@@ -228,11 +277,14 @@ export default function StickyCollage() {
               <div className="bg-white p-2 sm:p-2.5 rounded-2xl border-[2.5px] border-[#11120E] shadow-[6px_6px_0_0_#11120E]">
                 <div className={`relative w-full ${plate.frameAspect} rounded-xl overflow-hidden bg-[#161812] border border-[#11120E]/20`}>
                   <img
+                    ref={(el) => {
+                      imgRefs.current[idx] = el;
+                    }}
                     src={plate.src}
                     alt={`${caption} - Raka Alpiansyah`}
                     loading="lazy"
                     decoding="async"
-                    className={`w-full h-full ${plate.imgClass}`}
+                    className={`w-full h-full scale-[1.12] will-change-transform ${plate.imgClass}`}
                   />
                 </div>
                 <figcaption className="pt-2 px-1 flex items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] font-semibold text-[#11120E]">

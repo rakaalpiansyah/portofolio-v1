@@ -101,12 +101,45 @@ export default function Process() {
       mm = gsap.matchMedia();
       mm.add('(min-width: 1024px)', () => {
         stepCardRefs.current.forEach((card, idx) => {
+          if (card) {
+            gsap.fromTo(
+              card,
+              { y: 40, scale: 0.96, opacity: 0.25 },
+              {
+                y: 0,
+                scale: 1,
+                opacity: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                  trigger: card,
+                  start: 'top 94%',
+                  end: 'top 58%',
+                  scrub: 0.4,
+                },
+              }
+            );
+          }
+
           const imgEl = monitorImgRefs.current[idx];
           if (!imgEl) return;
-          gsap.set(imgEl, {
-            clipPath: idx === 0 ? 'inset(0% 0% 0% 0%)' : 'inset(100% 0% 0% 0%)',
-          });
-          if (!card || idx === 0) return;
+
+          if (idx === 0) {
+            gsap.set(imgEl, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1.08 });
+            gsap.to(imgEl, {
+              scale: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top 80%',
+                end: 'top 20%',
+                scrub: 0.5,
+              },
+            });
+            return;
+          }
+
+          gsap.set(imgEl, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.15 });
+          if (!card) return;
 
           const proxy = { p: 0 };
           const applyWipe = (p) => {
@@ -122,16 +155,29 @@ export default function Process() {
               trigger: card,
               start: 'top 80%',
               end: 'top 30%',
-              scrub: true,
+              scrub: 0.45,
+            },
+          });
+
+          gsap.to(imgEl, {
+            scale: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: card,
+              start: 'top 80%',
+              end: 'top 30%',
+              scrub: 0.45,
             },
           });
         });
 
         return () => {
+          const cards = stepCardRefs.current.filter(Boolean);
+          if (cards.length) gsap.set(cards, { clearProps: 'transform,opacity' });
           monitorImgRefs.current.forEach((el, idx) => {
-            if (el && idx > 0) {
-              el.style.clipPath = '';
-            }
+            if (!el) return;
+            gsap.set(el, { clearProps: 'transform' });
+            if (idx > 0) el.style.clipPath = '';
           });
         };
       });
@@ -141,18 +187,17 @@ export default function Process() {
           if (!card) return;
           gsap.fromTo(
             card,
-            { y: 22, scale: 0.97, opacity: 0 },
+            { y: 30, scale: 0.965, opacity: 0.25 },
             {
               y: 0,
               scale: 1,
               opacity: 1,
-              duration: 0.58,
-              ease: 'power4.out',
-              clearProps: 'transform,opacity',
+              ease: 'power2.out',
               scrollTrigger: {
                 trigger: card,
-                start: 'top 92%',
-                once: true,
+                start: 'top 95%',
+                end: 'top 66%',
+                scrub: 0.35,
               },
             }
           );
@@ -202,7 +247,7 @@ export default function Process() {
       id="process"
       ref={sectionRef}
       data-canvas-theme="light"
-      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] py-20 md:py-28 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-x-clip"
+      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] py-20 md:py-28 px-4 sm:px-8 overflow-x-clip"
     >
       <ContourField variant="stone" />
 
@@ -260,12 +305,6 @@ export default function Process() {
 
               {/* Scrim */}
               <div className="absolute inset-0 bg-gradient-to-t from-[#11120E] via-[#11120E]/25 to-[#11120E]/65 z-10 pointer-events-none" />
-
-              {/* Viewfinder Corner Brackets */}
-              <div className="absolute top-4 left-4 w-4 h-4 border-t-2 border-l-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
-              <div className="absolute top-4 right-4 w-4 h-4 border-t-2 border-r-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
-              <div className="absolute bottom-4 left-4 w-4 h-4 border-b-2 border-l-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
-              <div className="absolute bottom-4 right-4 w-4 h-4 border-b-2 border-r-2 border-[#D2FF00]/80 z-20 pointer-events-none" />
 
               {/* Bottom Stage Caption + 4-Segment Progress Bar */}
               <div className="absolute bottom-6 inset-x-7 z-20 space-y-4">

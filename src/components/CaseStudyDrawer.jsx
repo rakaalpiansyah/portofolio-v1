@@ -10,6 +10,7 @@ export default function CaseStudyDrawer() {
   const { t } = useLanguage();
   const { activeCaseIndex, closeCaseStudy } = useScrollControl();
   const dialogRef = useRef(null);
+  const scrollerRef = useRef(null);
   const [renderedIdx, setRenderedIdx] = useState(0);
 
   const projects = STATIC_PROJECT_META.map((meta, idx) => ({
@@ -37,23 +38,76 @@ export default function CaseStudyDrawer() {
     // Fallback for browsers without native closedby="any" support
     let removeFallback = null;
     if (!('closedBy' in HTMLDialogElement.prototype)) {
-      const onBackdropClick = (event) => {
-        if (event.target !== dialog) return;
+      const isOutside = (event) => {
         const rect = dialog.getBoundingClientRect();
-        const isDialogContent =
-          rect.top <= event.clientY &&
-          event.clientY <= rect.top + rect.height &&
-          rect.left <= event.clientX &&
-          event.clientX <= rect.left + rect.width;
-        if (isDialogContent) return;
-        dialog.close();
+        return (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        );
       };
-      dialog.addEventListener('click', onBackdropClick);
-      removeFallback = () => dialog.removeEventListener('click', onBackdropClick);
+      let pressedOutside = false;
+      const onPointerDown = (event) => {
+        pressedOutside = isOutside(event);
+      };
+      const onPointerUp = (event) => {
+        if (pressedOutside && isOutside(event)) {
+          dialog.close();
+        }
+      };
+      dialog.addEventListener('pointerdown', onPointerDown);
+      dialog.addEventListener('pointerup', onPointerUp);
+      removeFallback = () => {
+        dialog.removeEventListener('pointerdown', onPointerDown);
+        dialog.removeEventListener('pointerup', onPointerUp);
+      };
     }
+
+    let lastTouchY = 0;
+    const shouldBlockScroll = (target, deltaY) => {
+      const scroller = scrollerRef.current;
+      if (!scroller || !scroller.contains(target)) return true;
+
+      const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+      if (maxScroll <= 0) return true;
+      if (deltaY < 0 && scroller.scrollTop <= 0) return true;
+      if (deltaY > 0 && maxScroll - scroller.scrollTop <= 1.5) return true;
+      return false;
+    };
+
+    const onTouchStart = (event) => {
+      if (event.touches.length === 1) {
+        lastTouchY = event.touches[0].clientY;
+      }
+    };
+
+    const onTouchMove = (event) => {
+      if (event.touches.length !== 1) return;
+      const currentY = event.touches[0].clientY;
+      const deltaY = lastTouchY - currentY;
+      lastTouchY = currentY;
+      if (shouldBlockScroll(event.target, deltaY) && event.cancelable) {
+        event.preventDefault();
+      }
+    };
+
+    const onWheel = (event) => {
+      if (event.ctrlKey) return;
+      if (shouldBlockScroll(event.target, event.deltaY) && event.cancelable) {
+        event.preventDefault();
+      }
+    };
+
+    dialog.addEventListener('wheel', onWheel, { passive: false });
+    dialog.addEventListener('touchstart', onTouchStart, { passive: true });
+    dialog.addEventListener('touchmove', onTouchMove, { passive: false });
 
     return () => {
       dialog.removeEventListener('close', handleClose);
+      dialog.removeEventListener('wheel', onWheel);
+      dialog.removeEventListener('touchstart', onTouchStart);
+      dialog.removeEventListener('touchmove', onTouchMove);
       if (removeFallback) removeFallback();
     };
   }, [closeCaseStudy]);
@@ -65,6 +119,9 @@ export default function CaseStudyDrawer() {
     if (activeCaseIndex !== null) {
       if (!dialog.open) {
         dialog.showModal();
+      }
+      if (scrollerRef.current) {
+        scrollerRef.current.scrollTop = 0;
       }
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         gsap.fromTo(
@@ -93,9 +150,13 @@ export default function CaseStudyDrawer() {
       ref={dialogRef}
       aria-labelledby="case-study-drawer-title"
       closedby="any"
-      className="kx-drawer-dialog w-full max-w-2xl h-full bg-[#11120E] text-[#F2F2EC] border-l border-[#2D3024] overflow-y-auto shadow-2xl"
+      className="kx-drawer-dialog w-full max-w-2xl h-full bg-[#11120E] text-[#F2F2EC] border-l border-[#2D3024] shadow-2xl"
     >
-      <div className="p-6 sm:p-8 space-y-6 w-full">
+      <div
+        ref={scrollerRef}
+        data-lenis-prevent
+        className="kx-drawer-scroller p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8 sm:pb-[max(2rem,env(safe-area-inset-bottom))] space-y-6 w-full"
+      >
         <div className="drawer-stagger flex items-start justify-between gap-4 pb-5 border-b border-[#2D3024]">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#D2FF00] mb-2">

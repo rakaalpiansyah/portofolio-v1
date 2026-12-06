@@ -32,6 +32,8 @@ function ScrubWords({ text, langKey }) {
 
 export default function About() {
   const sectionRef = useRef(null);
+  const archCapRef = useRef(null);
+  const identityWrapRef = useRef(null);
   const scribble1Ref = useRef(null);
   const scribble2Ref = useRef(null);
   const leadHighlightRef = useRef(null);
@@ -80,22 +82,39 @@ export default function About() {
           );
       });
 
-      [scribble1Ref.current, scribble2Ref.current].forEach((path, idx) => {
-        if (!path) return;
-        const len = path.getTotalLength();
-        gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
-        gsap.to(path, {
-          strokeDashoffset: 0,
-          duration: 1.15,
-          delay: idx * 0.16,
-          ease: 'power2.inOut',
+      if (archCapRef.current) {
+        gsap.set(archCapRef.current, { scaleY: 0.08 });
+        const archTl = gsap.timeline({
           scrollTrigger: {
             trigger: sectionRef.current,
-            start: 'top 78%',
-            once: true,
+            start: 'top bottom',
+            end: 'top top',
+            scrub: true,
+            invalidateOnRefresh: true,
           },
         });
-      });
+        archTl
+          .to(archCapRef.current, { scaleY: 1, duration: 0.38, ease: 'power2.out' })
+          .to(archCapRef.current, { scaleY: 0.92, duration: 0.2, ease: 'none' })
+          .to(archCapRef.current, { scaleY: 0, duration: 0.42, ease: 'power2.inOut' });
+      }
+
+      const scribblePaths = [scribble1Ref.current, scribble2Ref.current].filter(Boolean);
+      if (scribblePaths.length) {
+        const scribbleTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 76%',
+            end: 'top 34%',
+            scrub: 0.45,
+          },
+        });
+        scribblePaths.forEach((path, idx) => {
+          const len = path.getTotalLength();
+          gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
+          scribbleTl.to(path, { strokeDashoffset: 0, duration: 0.85, ease: 'none' }, idx * 0.18);
+        });
+      }
 
       if (leadHighlightRef.current) {
         gsap.fromTo(
@@ -114,23 +133,46 @@ export default function About() {
         );
       }
 
-      gsap.fromTo(
-        '.about-cred-item',
-        { y: 32, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.8,
-          stagger: 0.09,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: '.about-cred-grid',
-            start: 'top 86%',
-            once: true,
-          },
-        }
-      );
+      const credTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: '.about-cred-grid',
+          start: 'top 90%',
+          end: 'top 52%',
+          scrub: 0.4,
+        },
+      });
+      credTl
+        .fromTo(
+          '.about-cred-rule',
+          { scaleX: 0 },
+          { scaleX: 1, stagger: 0.08, duration: 0.6, ease: 'power2.out' },
+          0
+        )
+        .fromTo(
+          '.about-cred-item',
+          { y: 36, scale: 0.95, opacity: 0.2 },
+          { y: 0, scale: 1, opacity: 1, stagger: 0.08, duration: 0.85, ease: 'power2.out' },
+          0.05
+        );
+
+      if (identityWrapRef.current) {
+        gsap.fromTo(
+          identityWrapRef.current,
+          { y: 48, rotate: -2.2, scale: 0.95 },
+          {
+            y: 0,
+            rotate: 0.8,
+            scale: 1,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: identityWrapRef.current,
+              start: 'top 92%',
+              end: 'top 46%',
+              scrub: 0.5,
+            },
+          }
+        );
+      }
 
       const credValueEls = gsap.utils.toArray('.about-cred-value', sectionRef.current);
       const glyphSet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -203,17 +245,16 @@ export default function About() {
 
       gsap.fromTo(
         words,
-        { opacity: 0.25 },
+        { opacity: 0.22 },
         {
           opacity: 1,
-          duration: 0.45,
-          stagger: 0.012,
-          ease: 'power2.out',
-          clearProps: 'opacity',
+          stagger: 0.05,
+          ease: 'none',
           scrollTrigger: {
             trigger: '.about-bio-grid',
-            start: 'top 90%',
-            once: true,
+            start: 'top 84%',
+            end: 'bottom 48%',
+            scrub: 0.35,
           },
         }
       );
@@ -266,9 +307,46 @@ export default function About() {
       id="about"
       ref={sectionRef}
       data-canvas-theme="dark"
-      className="relative isolate w-full bg-[#282B1E] text-[#F2F2EC] py-20 md:py-28 px-4 sm:px-8 overflow-hidden"
+      className="relative isolate z-20 w-full bg-[#282B1E] text-[#F2F2EC] py-20 md:py-28 px-4 sm:px-8"
     >
-      <ContourField variant="olive" />
+      <div
+        ref={archCapRef}
+        aria-hidden="true"
+        style={{ transform: 'scaleY(0.08)' }}
+        className="pointer-events-none motion-reduce:hidden absolute inset-x-0 bottom-full -mb-px h-[84px] sm:h-[124px] lg:h-[168px] origin-bottom will-change-transform z-20"
+      >
+        <svg
+          viewBox="0 0 1440 180"
+          preserveAspectRatio="none"
+          className="block w-full h-full overflow-visible"
+        >
+          <defs>
+            <linearGradient id="kx-about-dome-shadow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#11120E" stopOpacity="0" />
+              <stop offset="60%" stopColor="#11120E" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#11120E" stopOpacity="0.5" />
+            </linearGradient>
+            <linearGradient id="kx-about-dome-rim" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#D2FF00" stopOpacity="0.05" />
+              <stop offset="50%" stopColor="#D2FF00" stopOpacity="0.48" />
+              <stop offset="100%" stopColor="#D2FF00" stopOpacity="0.05" />
+            </linearGradient>
+          </defs>
+          <path d="M 0 180 Q 720 -175 1440 180 Z" fill="url(#kx-about-dome-shadow)" />
+          <path d="M 0 180 Q 720 -120 1440 180 Z" fill="#282B1E" />
+          <path
+            d="M 0 180 Q 720 -120 1440 180"
+            fill="none"
+            stroke="url(#kx-about-dome-rim)"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <ContourField variant="olive" />
+      </div>
 
       <div
         data-thread-anchor="about-top"
@@ -350,11 +428,12 @@ export default function About() {
 
         {/* 4 Verified Credential Columns */}
         <div className="about-cred-grid grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
-          {t.about.credentials.map((cred, idx) => (
-            <div
-              key={cred.label}
-              className="about-cred-item border-t border-[#F2F2EC]/20 pt-4"
-            >
+          {t.about.credentials.map((cred) => (
+            <div key={cred.label} className="about-cred-item relative pt-4">
+              <span
+                aria-hidden="true"
+                className="about-cred-rule pointer-events-none absolute inset-x-0 top-0 h-px bg-[#F2F2EC]/25 origin-left"
+              />
               <div
                 data-cred-value={cred.value}
                 className="about-cred-value kx-display text-[clamp(2.6rem,4.5vw,4.5rem)] leading-[0.85] text-[#D2FF00] mb-2 tabular-nums"
@@ -381,18 +460,16 @@ export default function About() {
           </div>
 
           {/* Right 5 Columns: Dark Verified Identity & Channels Box */}
-          <motion.div
-            initial={prefersReduced ? false : { opacity: 0, y: 28, rotate: -2, scale: 0.97 }}
-            whileInView={prefersReduced ? undefined : { opacity: 1, y: 0, rotate: 0.8, scale: 1 }}
-            whileHover={prefersReduced ? undefined : { rotate: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 180, damping: 22 }
-            }
-            className="lg:col-span-5 rounded-2xl bg-[#161812] border border-[#F2F2EC]/15 p-5 sm:p-6 space-y-4"
-          >
+          <div ref={identityWrapRef} className="lg:col-span-5 will-change-transform">
+            <motion.div
+              whileHover={prefersReduced ? undefined : { rotate: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { type: 'spring', stiffness: 180, damping: 22 }
+              }
+              className="rounded-2xl bg-[#161812] border border-[#F2F2EC]/15 p-5 sm:p-6 space-y-4"
+            >
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#F2F2EC]/15">
               <div>
                 <h3 className="kx-display text-2xl sm:text-3xl text-[#F2F2EC] leading-none">
@@ -453,7 +530,8 @@ export default function About() {
                 );
               })}
             </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </div>
       </div>
     </section>

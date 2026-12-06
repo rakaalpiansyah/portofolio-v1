@@ -110,7 +110,8 @@ function PortfolioShell() {
       const themeSections = Array.from(wrapper.querySelectorAll('[data-canvas-theme]'));
       const probeY = 36;
 
-      for (const sec of themeSections) {
+      for (let i = themeSections.length - 1; i >= 0; i--) {
+        const sec = themeSections[i];
         const host = sec.closest('.pin-spacer') || sec;
         const rect = host.getBoundingClientRect();
         if (rect.top <= probeY && rect.bottom > probeY) {
@@ -207,14 +208,16 @@ function PortfolioShell() {
       <FloatingQuickPill topSentinelRef={topSentinelRef} />
 
       <main id="main-content" className="relative z-10 w-full">
-        <Hero onNavigate={scrollToTarget} ready={preloaderDone} />
-        <CurvedTransition fromColor="#F2F2EC" toColor="#282B1E" />
-        <About />
+        <div className="relative w-full">
+          <Hero onNavigate={scrollToTarget} ready={preloaderDone} />
+          <About />
+        </div>
         <CurvedTransition fromColor="#282B1E" toColor="#F2F2EC" />
         <Experience />
-        <Capabilities onNavigate={scrollToTarget} />
-        <CurvedTransition fromColor="#F2F2EC" toColor="#11120E" />
-        <Projects />
+        <div className="relative w-full">
+          <Capabilities onNavigate={scrollToTarget} />
+          <Projects />
+        </div>
         <CurvedTransition fromColor="#11120E" toColor="#F2F2EC" />
         <Process />
         <Contact />

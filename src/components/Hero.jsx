@@ -61,6 +61,7 @@ export default function Hero({ onNavigate, ready = true }) {
   const scrimRef = useRef(null);
   const inkRef = useRef(null);
   const visibleRef = useRef(true);
+  const [stickyTop, setStickyTop] = useState(0);
 
   const { t } = useLanguage();
   const prefersReduced = Boolean(useReducedMotion());
@@ -79,12 +80,34 @@ export default function Hero({ onNavigate, ready = true }) {
   const rightStickerRot = useTransform(scrollYProgress, [0, 1], [4, 10]);
   const mobileLeftStickerY = useTransform(scrollYProgress, [0, 1], [0, -14]);
   const mobileRightStickerY = useTransform(scrollYProgress, [0, 1], [0, -22]);
-  const stageY = useTransform(scrollYProgress, [0, 1], [0, 72]);
+  const stageY = useTransform(scrollYProgress, [0, 1], [0, -32]);
+  const stageScale = useTransform(scrollYProgress, [0, 1], [1, 0.93]);
 
   const { displayText: scrambledRole, ref: roleRef } = useScrambleText(t.hero.roleScramble, {
     triggerOnView: false,
     duration: 820,
   });
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+
+    const updateStickyTop = () => {
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const sh = hero.offsetHeight || 0;
+      setStickyTop(Math.min(0, Math.round(vh - sh)));
+    };
+
+    updateStickyTop();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateStickyTop) : null;
+    if (ro) ro.observe(hero);
+    window.addEventListener('resize', updateStickyTop, { passive: true });
+
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', updateStickyTop);
+    };
+  }, []);
 
   useEffect(() => {
     const hero = heroRef.current;
@@ -271,17 +294,25 @@ export default function Hero({ onNavigate, ready = true }) {
       });
 
       if (scrimRef.current) {
+        const nextSection = heroRef.current.nextElementSibling;
         gsap.fromTo(
           scrimRef.current,
           { opacity: 0 },
           {
-            opacity: 0.22,
+            opacity: 0.58,
             ease: 'none',
+            immediateRender: false,
             scrollTrigger: {
-              trigger: heroRef.current,
-              start: 'top top',
-              end: 'bottom top',
-              scrub: 0.5,
+              trigger: nextSection || heroRef.current,
+              start: 'top bottom',
+              end: 'top top',
+              scrub: true,
+              invalidateOnRefresh: true,
+              onLeaveBack: () => {
+                if (scrimRef.current) {
+                  gsap.set(scrimRef.current, { opacity: 0 });
+                }
+              },
             },
           }
         );
@@ -307,7 +338,9 @@ export default function Hero({ onNavigate, ready = true }) {
       id="hero"
       ref={heroRef}
       data-canvas-theme="light"
-      className="relative isolate min-h-[100dvh] w-full bg-[#F2F2EC] text-[#11120E] pt-20 md:pt-24 pb-4 sm:pb-5 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
+      data-sticky-underlay="true"
+      style={{ top: `${stickyTop}px` }}
+      className="sticky motion-reduce:relative motion-reduce:!top-auto isolate z-10 min-h-[100dvh] w-full bg-[#F2F2EC] text-[#11120E] pt-20 md:pt-24 pb-4 sm:pb-5 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
     >
       <ContourField variant="stone" />
 
@@ -358,8 +391,8 @@ export default function Hero({ onNavigate, ready = true }) {
       </motion.div>
 
       <motion.div
-        style={prefersReduced ? undefined : { y: stageY }}
-        className="relative z-10 max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-3 md:gap-5 will-change-transform"
+        style={prefersReduced ? undefined : { y: stageY, scale: stageScale }}
+        className="relative z-10 max-w-[1440px] w-full mx-auto flex-1 flex flex-col justify-between gap-3 md:gap-5 origin-center will-change-transform"
       >
         <div className="my-auto flex flex-col items-center text-center space-y-4 sm:space-y-6 py-2">
           <span

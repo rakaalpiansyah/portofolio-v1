@@ -49,17 +49,52 @@ export default function Footer({ onNavigate, onScrollTop }) {
     if (prefersReducedMotion) return;
 
     const ctx = gsap.context(() => {
+      if (ticketRef.current) {
+        gsap.fromTo(
+          ticketRef.current,
+          { y: 56, scale: 0.945 },
+          {
+            y: 0,
+            scale: 1,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: footer,
+              start: 'top 94%',
+              end: 'top 16%',
+              scrub: 0.55,
+            },
+          }
+        );
+      }
+
+      gsap.utils.toArray('.footer-wordmark-inner', footer).forEach((el, idx) => {
+        gsap.fromTo(
+          el,
+          { xPercent: idx === 0 ? -9 : 9 },
+          {
+            xPercent: 0,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: footer,
+              start: 'top bottom',
+              end: 'bottom bottom',
+              scrub: 0.6,
+            },
+          }
+        );
+      });
+
       if (sigRef.current) {
         const length = sigRef.current.getTotalLength();
         gsap.set(sigRef.current, { strokeDasharray: length, strokeDashoffset: length });
         gsap.to(sigRef.current, {
           strokeDashoffset: 0,
-          duration: 1.15,
-          ease: 'power2.out',
+          ease: 'none',
           scrollTrigger: {
             trigger: footer,
-            start: 'top 86%',
-            once: true,
+            start: 'top 82%',
+            end: 'top 36%',
+            scrub: 0.45,
           },
         });
       }
@@ -201,7 +236,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
             </div>
 
             {/* Directory Left: Top-Aligned 2-Col Compact Navigation Grid */}
-            <div className="footer-col col-span-1 order-2 lg:col-span-3 lg:order-3 text-center self-start lg:my-auto space-y-1">
+            <div className="footer-col relative z-20 col-span-1 order-2 lg:col-span-3 lg:order-3 text-center self-start lg:my-auto space-y-1">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
                 {t.footer.navTitle}
               </p>
@@ -232,16 +267,16 @@ export default function Footer({ onNavigate, onScrollTop }) {
             </div>
 
             {/* Centerpiece Inside Olive Card: Enlarged RAKA ALPIANSYAH Watermark + Portrait + Desktop Time */}
-            <div className="footer-col col-span-2 order-5 lg:col-span-6 lg:order-4 flex flex-col items-center justify-center gap-1.5 text-center my-auto py-1">
-              <div className="relative inline-flex items-center justify-center w-full max-w-[340px] sm:max-w-[520px] py-1">
+            <div className="footer-col relative z-10 col-span-2 order-5 lg:col-span-6 lg:order-4 flex flex-col items-center justify-center gap-2 text-center my-auto py-2">
+              <div className="relative flex items-center justify-center w-full min-h-[156px] sm:min-h-[220px] lg:min-h-[268px] py-2">
                 <div
-                  className="footer-wordmark-wrap absolute inset-0 flex flex-col items-center justify-center select-none overflow-hidden pointer-events-none"
+                  className="footer-wordmark-wrap absolute -inset-x-6 sm:-inset-x-10 lg:-inset-x-20 inset-y-0 z-0 flex flex-col items-center justify-center select-none pointer-events-none"
                   aria-hidden="true"
                 >
-                  <span className="footer-wordmark-inner kx-display kx-wordmark-outline block text-[4.25rem] sm:text-[6.25rem] lg:text-[8.75rem] xl:text-[10.5rem] leading-[0.8] tracking-[-0.03em] opacity-65">
+                  <span className="footer-wordmark-inner kx-display kx-wordmark-tint block text-[7rem] sm:text-[10rem] lg:text-[12rem] xl:text-[14rem] leading-[0.78] tracking-[-0.02em] whitespace-nowrap will-change-transform">
                     RAKA
                   </span>
-                  <span className="footer-wordmark-inner kx-display kx-wordmark-outline block text-[2.6rem] sm:text-[3.85rem] lg:text-[5.25rem] xl:text-[6.25rem] leading-[0.82] tracking-[-0.03em] opacity-60">
+                  <span className="footer-wordmark-inner kx-display kx-wordmark-outline block text-[4.4rem] sm:text-[6.25rem] lg:text-[7.35rem] xl:text-[8.6rem] leading-[0.8] tracking-[-0.02em] whitespace-nowrap will-change-transform">
                     ALPIANSYAH
                   </span>
                 </div>
@@ -265,7 +300,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
             </div>
 
             {/* Directory Right: Top-Aligned Centered Follow Channels */}
-            <div className="footer-col col-span-1 order-3 lg:col-span-3 lg:order-5 text-center self-start lg:my-auto space-y-1">
+            <div className="footer-col relative z-20 col-span-1 order-3 lg:col-span-3 lg:order-5 text-center self-start lg:my-auto space-y-1">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#B6BAAB] mb-1">
                 {t.footer.socialTitle}
               </p>

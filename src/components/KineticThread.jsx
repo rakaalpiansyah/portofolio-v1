@@ -4,13 +4,37 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
+const MIN_DY = 180;
+const CROSS_JUMP_THRESHOLD = 0.35;
+const CROSS_JUMP_MIN_DY = 440;
+const WAVE_MIN_DY = 380;
+const WAVE_MAX_DX = 48;
+
 /**
  * Measure resting document coordinates inside wrapperEl even when a section or inner stage
- * is currently position: fixed inside a GSAP ScrollTrigger .pin-spacer.
+ * is currently position: sticky or position: fixed inside a GSAP ScrollTrigger .pin-spacer.
  */
 function getPinSafeCoords(el, wrapperEl) {
   const wrapperRect = wrapperEl.getBoundingClientRect();
   const elRect = el.getBoundingClientRect();
+  const stickySection = el.closest('[data-sticky-underlay="true"]');
+  if (stickySection && stickySection.parentElement) {
+    const stageRect = stickySection.parentElement.getBoundingClientRect();
+    const stickyRect = stickySection.getBoundingClientRect();
+    const stickyTopInStage =
+      stickySection.offsetParent === stickySection.parentElement
+        ? stickySection.offsetTop
+        : 0;
+    return {
+      x: elRect.left - wrapperRect.left + elRect.width / 2,
+      y:
+        stageRect.top -
+        wrapperRect.top +
+        stickyTopInStage +
+        (elRect.top - stickyRect.top) +
+        elRect.height / 2,
+    };
+  }
   const pinSpacer = el.closest('.pin-spacer');
 
   let topInWrapper = elRect.top - wrapperRect.top;
@@ -34,482 +58,440 @@ function getPinSafeCoords(el, wrapperEl) {
   };
 }
 
-function hasDarkGradient(el) {
-  if (!el || el.hasAttribute('data-canvas-theme')) return false;
-  const bg = el.style?.background || '';
-  return /#282B1E|#11120E|40,\s*43,\s*30|17,\s*18,\s*14/i.test(bg);
-}
+/**
+ * Build an organic, C1-continuous, strictly y-monotonic SVG spline passing near
+ * section anchors while remaining strictly within [12, width - 12].
+ */
+function buildThreadPath(rawPoints, width) {
+  if (!rawPoints || !rawPoints.length || width <= 24) return '';
 
-function getPinSafeDarkBounds(node, wrapperEl) {
-  const wrapperRect = wrapperEl.getBoundingClientRect();
-  const host = node.closest('.pin-spacer') || node;
-  const hostRect = host.getBoundingClientRect();
+  const minX = 12;
+  const maxX = Math.max(minX + 1, width - 12);
+  const clampX = (x) => Math.min(maxX, Math.max(minX, x));
 
-  let top = Math.max(0, hostRect.top - wrapperRect.top);
-  let bottom = top + Math.max(0, hostRect.height);
+  const sorted = rawPoints
+    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+    .map((p) => ({ x: clampX(p.x), y: p.y }))
+    .sort((a, b) => a.y - b.y);
 
-  // Extend across the dark gradient half of adjacent CurvedTransition dividers so ink stays visible
-  if (!node.hasAttribute('data-thread-dark-surface')) {
-    const prevEl = host.previousElementSibling;
-    if (hasDarkGradient(prevEl)) {
-      top = Math.max(0, top - prevEl.getBoundingClientRect().height * 0.56);
-    }
-    const nextEl = host.nextElementSibling;
-    if (hasDarkGradient(nextEl)) {
-      bottom += nextEl.getBoundingClientRect().height * 0.52;
-    }
+  if (!sorted.length) return '';
+  if (sorted.length === 1) {
+    return `M ${sorted[0].x.toFixed(1)} ${sorted[0].y.toFixed(1)}`;
   }
 
-  return {
-    top,
-    height: Math.max(0, bottom - top),
-  };
-}
-
-// Monotonic cubic Beziers with vertical tangents guarantee y(len) is non-decreasing end to end
-function buildThreadPath(points) {
-  if (!points.length) return '';
-  if (points.length === 1) {
-    return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  // Enforce a minimum vertical separation so tight seams never create sharp kinks.
+  const pts = [{ ...sorted[0] }];
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = pts[pts.length - 1];
+    pts.push({
+      x: sorted[i].x,
+      y: Math.max(sorted[i].y, prev.y + MIN_DY),
+    });
   }
 
-  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const curr = points[i];
-    const next = points[i + 1];
+  // Distribute vertical lead-in across short cross-screen jumps without breaking y order.
+  for (let i = 0; i < pts.length - 1; i++) {
+    const curr = pts[i];
+    const next = pts[i + 1];
+    const dxAbs = Math.abs(next.x - curr.x);
     const dy = next.y - curr.y;
-    const c1y = curr.y + dy * 0.45;
-    const c2y = next.y - dy * 0.45;
 
-    d += ` C ${curr.x.toFixed(1)} ${c1y.toFixed(1)}, ${next.x.toFixed(1)} ${c2y.toFixed(1)}, ${next.x.toFixed(1)} ${next.y.toFixed(1)}`;
+    if (dxAbs > width * CROSS_JUMP_THRESHOLD && dy < CROSS_JUMP_MIN_DY) {
+      const need = CROSS_JUMP_MIN_DY - dy;
+      const slackPrev = i > 0 ? Math.max(0, curr.y - (pts[i - 1].y + MIN_DY)) : 0;
+      const slackNext =
+        i + 2 < pts.length ? Math.max(0, pts[i + 2].y - MIN_DY - next.y) : 140;
+
+      const shiftUp = Math.min(slackPrev, need * 0.5);
+      const shiftDown = Math.min(slackNext, need * 0.5);
+      curr.y -= shiftUp;
+      next.y += shiftDown;
+    }
+  }
+
+  // Subdivide long same-side vertical segments with an inward S-wave away from edges.
+  const waypoints = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const curr = pts[i];
+    const next = pts[i + 1];
+    const dy = next.y - curr.y;
+    const dxAbs = Math.abs(next.x - curr.x);
+
+    waypoints.push(curr);
+
+    if (dxAbs < WAVE_MAX_DX && dy > WAVE_MIN_DY) {
+      const towardCenter = curr.x > width / 2 ? -1 : 1;
+      const outOffset = 7;
+      const inOffset = width >= 1440 ? 18 : 6;
+      waypoints.push({
+        x: clampX(curr.x - towardCenter * outOffset),
+        y: curr.y + dy * 0.34,
+      });
+      waypoints.push({
+        x: clampX(next.x + towardCenter * inOffset),
+        y: curr.y + dy * 0.68,
+      });
+    }
+  }
+  waypoints.push(pts[pts.length - 1]);
+
+  // Fritsch-Carlson monotone Hermite tangents in x(y) combined with trisected y control points.
+  // Keeping c1y = y0 + dy/3 and c2y = y1 - dy/3 makes y(t) exact linear, so dy is strictly monotonic.
+  const n = waypoints.length;
+  const dyArr = new Array(n - 1);
+  const sec = new Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    dyArr[i] = Math.max(1, waypoints[i + 1].y - waypoints[i].y);
+    sec[i] = (waypoints[i + 1].x - waypoints[i].x) / dyArr[i];
+  }
+
+  const m = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    if (sec[i - 1] * sec[i] <= 0) {
+      m[i] = 0;
+    } else {
+      const w1 = 2 * dyArr[i] + dyArr[i - 1];
+      const w2 = dyArr[i] + 2 * dyArr[i - 1];
+      m[i] = (w1 + w2) / (w1 / sec[i - 1] + w2 / sec[i]);
+      const limit = 3 * Math.min(Math.abs(sec[i - 1]), Math.abs(sec[i]));
+      if (Math.abs(m[i]) > limit) {
+        m[i] = Math.sign(m[i]) * limit;
+      }
+    }
+  }
+
+  let d = `M ${waypoints[0].x.toFixed(1)} ${waypoints[0].y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = waypoints[i];
+    const p1 = waypoints[i + 1];
+    const dy = dyArr[i];
+    const c1y = p0.y + dy / 3;
+    const c2y = p1.y - dy / 3;
+    const c1x = clampX(p0.x + (m[i] * dy) / 3);
+    const c2x = clampX(p1.x - (m[i + 1] * dy) / 3);
+
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
   }
 
   return d;
 }
 
-export default function KineticThread({ wrapperRef, activeTheme, lang }) {
-  const [geometry, setGeometry] = useState({
-    width: 1440,
-    height: 4000,
-    pathData: '',
-    darkBands: [],
-    lightBands: [],
-  });
+/**
+ * Binary search the path length corresponding to a target document Y coordinate.
+ * Valid because y(t) is strictly non-decreasing along the trisected spline.
+ */
+function lenForTargetY(pathEl, totalLen, targetY) {
+  if (!pathEl || totalLen <= 0) return 0;
+  if (targetY <= pathEl.getPointAtLength(0).y) return 0;
+  if (targetY >= pathEl.getPointAtLength(totalLen).y) return totalLen;
 
-  const mobileRailFillRef = useRef(null);
-  const darkInkPathRef = useRef(null);
+  let lo = 0;
+  let hi = totalLen;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (pathEl.getPointAtLength(mid).y < targetY) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) * 0.5;
+}
+
+export default function KineticThread({ wrapperRef, lang }) {
+  const glowPathRef = useRef(null);
+  const casingPathRef = useRef(null);
   const limeInkPathRef = useRef(null);
-  const tipDarkRef = useRef(null);
-  const tipLimeRef = useRef(null);
-  const tipRingDarkRef = useRef(null);
-  const tipRingLimeRef = useRef(null);
+  const tipRingRef = useRef(null);
+  const tipDotRef = useRef(null);
+  const mobileFillRef = useRef(null);
 
+  const [svgState, setSvgState] = useState({
+    width: 0,
+    height: 0,
+    pathData: '',
+  });
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  // Track user reduced-motion preference dynamically.
   useEffect(() => {
-    const wrapper = wrapperRef?.current;
-    if (!wrapper) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
-    let rafMeasure = null;
-    let resizeTimer = null;
-    let lastObservedWidth = wrapper.clientWidth;
-    let lastObservedHeight = wrapper.scrollHeight;
+  // Measure section anchors inside wrapperRef and rebuild the spline path on layout changes.
+  useEffect(() => {
+    const wrapperEl = wrapperRef?.current;
+    if (!wrapperEl) return undefined;
 
-    const computeGeometry = () => {
-      if (!wrapperRef.current || window.innerWidth < 768) return;
+    let rafId = 0;
+    let alive = true;
 
-      const wrap = wrapperRef.current;
-      const width = wrap.clientWidth;
-      const height = wrap.scrollHeight;
-      lastObservedWidth = width;
-      lastObservedHeight = height;
-
-      const anchorNodes = Array.from(wrap.querySelectorAll('[data-thread-anchor]'));
-      const points = anchorNodes
-        .filter((el) => el.offsetParent !== null)
-        .map((el) => getPinSafeCoords(el, wrap))
-        .sort((a, b) => a.y - b.y);
-
-      const pathData = buildThreadPath(points);
-
-      const darkNodes = Array.from(
-        wrap.querySelectorAll('[data-canvas-theme="dark"], [data-thread-dark-surface="true"]')
-      );
-      const darkBands = darkNodes
-        .map((node) => getPinSafeDarkBounds(node, wrap))
-        .filter((band) => band.height > 0)
-        .sort((a, b) => a.top - b.top);
-
-      const mergedDark = [];
-      for (const band of darkBands) {
-        const bTop = Math.max(0, band.top);
-        const bBottom = Math.min(height, band.top + band.height);
-        if (bBottom <= bTop) continue;
-        const prev = mergedDark[mergedDark.length - 1];
-        if (prev && bTop <= prev.top + prev.height + 0.5) {
-          prev.height = Math.max(prev.height, bBottom - prev.top);
-        } else {
-          mergedDark.push({ top: bTop, height: bBottom - bTop });
-        }
+    const measure = () => {
+      if (!alive || !wrapperRef.current) return;
+      if (window.innerWidth < 768) {
+        setSvgState((prev) =>
+          prev.pathData === '' ? prev : { width: 0, height: 0, pathData: '' }
+        );
+        return;
       }
 
-      const lightBands = [];
-      let cursor = 0;
-      for (const band of mergedDark) {
-        if (band.top > cursor) {
-          lightBands.push({ top: cursor, height: band.top - cursor });
-        }
-        cursor = Math.max(cursor, band.top + band.height);
-      }
-      if (cursor < height) {
-        lightBands.push({ top: cursor, height: height - cursor });
-      }
+      const w = wrapperEl.clientWidth;
+      const h = wrapperEl.scrollHeight;
+      const anchors = Array.from(wrapperEl.querySelectorAll('[data-thread-anchor]'));
+      const points = anchors.map((el) => getPinSafeCoords(el, wrapperEl));
+      const nextPath = buildThreadPath(points, w);
 
-      setGeometry((prev) => {
-        const sameBands =
-          prev.darkBands.length === mergedDark.length &&
-          prev.darkBands.every(
-            (b, i) =>
-              Math.abs(b.top - mergedDark[i].top) < 1 &&
-              Math.abs(b.height - mergedDark[i].height) < 1
-          );
-        if (
-          prev.width === width &&
-          Math.abs(prev.height - height) < 1 &&
-          prev.pathData === pathData &&
-          sameBands
-        ) {
+      setSvgState((prev) => {
+        if (prev.width === w && prev.height === h && prev.pathData === nextPath) {
           return prev;
         }
-        return { width, height, pathData, darkBands: mergedDark, lightBands };
+        return { width: w, height: h, pathData: nextPath };
       });
     };
 
-    const scheduleCompute = () => {
-      if (rafMeasure) cancelAnimationFrame(rafMeasure);
-      rafMeasure = requestAnimationFrame(computeGeometry);
+    const scheduleMeasure = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(measure);
     };
 
-    const debouncedResize = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(scheduleCompute, 150);
-    };
+    scheduleMeasure();
 
-    const handleObservedResize = () => {
-      const wrap = wrapperRef.current;
-      if (!wrap) return;
-      const nextW = wrap.clientWidth;
-      const nextH = wrap.scrollHeight;
-      if (nextW === lastObservedWidth && Math.abs(nextH - lastObservedHeight) <= 24) {
-        return;
-      }
-      lastObservedWidth = nextW;
-      lastObservedHeight = nextH;
-      debouncedResize();
-    };
+    const resizeObserver = new ResizeObserver(scheduleMeasure);
+    resizeObserver.observe(wrapperEl);
 
-    scheduleCompute();
-
-    let resizeObserver = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(handleObservedResize);
-      resizeObserver.observe(wrapper);
-    }
-
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(scheduleCompute);
-    }
-
-    window.addEventListener('kx-theme-change', scheduleCompute);
-    ScrollTrigger.addEventListener('refresh', scheduleCompute);
-    window.addEventListener('resize', debouncedResize);
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('load', scheduleMeasure);
+    ScrollTrigger.addEventListener('refresh', scheduleMeasure);
+    document.fonts?.ready?.then(() => {
+      if (alive) scheduleMeasure();
+    });
 
     return () => {
-      if (rafMeasure) cancelAnimationFrame(rafMeasure);
-      clearTimeout(resizeTimer);
-      if (resizeObserver) resizeObserver.disconnect();
-      window.removeEventListener('kx-theme-change', scheduleCompute);
-      ScrollTrigger.removeEventListener('refresh', scheduleCompute);
-      window.removeEventListener('resize', debouncedResize);
+      alive = false;
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('load', scheduleMeasure);
+      ScrollTrigger.removeEventListener('refresh', scheduleMeasure);
     };
   }, [wrapperRef, lang]);
 
+  // Synchronize desktop SVG spline progression + glowing green node, and mobile right-edge rail.
   useEffect(() => {
-    const wrapper = wrapperRef?.current;
-    if (!wrapper) return;
+    const wrapperEl = wrapperRef?.current;
+    if (!wrapperEl) return undefined;
 
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isMobile = window.innerWidth < 768;
+    const isMobileViewport = window.innerWidth < 768;
 
-    if (isMobile) {
-      const mobileSt = ScrollTrigger.create({
-        trigger: wrapper,
-        start: 'top top',
-        end: 'bottom bottom',
-        onUpdate: (self) => {
-          if (mobileRailFillRef.current) {
-            mobileRailFillRef.current.style.transform = `scaleY(${Math.max(0.06, self.progress)})`;
-          }
-        },
-      });
-      return () => mobileSt.kill();
-    }
-
-    const pDark = darkInkPathRef.current;
-    const pLime = limeInkPathRef.current;
-    if (!pDark || !pLime || !geometry.pathData) return;
-
-    const totalLen = pDark.getTotalLength();
-    if (!totalLen) return;
-
-    if (prefersReducedMotion) {
-      pDark.style.strokeDasharray = 'none';
-      pDark.style.strokeDashoffset = '0';
-      pLime.style.strokeDasharray = 'none';
-      pLime.style.strokeDashoffset = '0';
-      const endPt = pDark.getPointAtLength(totalLen);
-      [tipDarkRef.current, tipLimeRef.current, tipRingDarkRef.current, tipRingLimeRef.current].forEach(
-        (circle) => {
-          if (circle) {
-            circle.setAttribute('cx', endPt.x.toFixed(1));
-            circle.setAttribute('cy', endPt.y.toFixed(1));
-          }
+    if (isMobileViewport) {
+      if (reducedMotion) {
+        if (mobileFillRef.current) {
+          mobileFillRef.current.style.transform = 'scaleY(1)';
         }
-      );
-      return;
-    }
-
-    const sampleCount = 320;
-    const samples = [];
-    for (let i = 0; i <= sampleCount; i++) {
-      const l = (totalLen * i) / sampleCount;
-      const pt = pDark.getPointAtLength(l);
-      samples.push({ len: l, x: pt.x, y: pt.y });
-    }
-    const firstY = samples[0].y;
-    const lastY = samples[samples.length - 1].y;
-
-    const pointAtLen = (len) => {
-      const clamped = Math.max(0, Math.min(totalLen, len));
-      const exactIdx = (clamped / totalLen) * sampleCount;
-      const i0 = Math.min(sampleCount, Math.floor(exactIdx));
-      const i1 = Math.min(sampleCount, i0 + 1);
-      const frac = exactIdx - i0;
-      const p0 = samples[i0];
-      const p1 = samples[i1];
-      return {
-        x: p0.x + (p1.x - p0.x) * frac,
-        y: p0.y + (p1.y - p0.y) * frac,
-      };
-    };
-
-    const updateTips = (len) => {
-      const pt = pointAtLen(len);
-      [tipDarkRef.current, tipLimeRef.current, tipRingDarkRef.current, tipRingLimeRef.current].forEach(
-        (circle) => {
-          if (circle) {
-            circle.setAttribute('cx', pt.x.toFixed(1));
-            circle.setAttribute('cy', pt.y.toFixed(1));
-          }
-        }
-      );
-    };
-
-    const lenForTargetY = (targetY) => {
-      if (targetY <= firstY) return 0;
-      if (targetY >= lastY) return totalLen;
-
-      let lo = 0;
-      let hi = samples.length - 1;
-      while (lo + 1 < hi) {
-        const mid = (lo + hi) >> 1;
-        if (samples[mid].y <= targetY) lo = mid;
-        else hi = mid;
+        return undefined;
       }
 
-      const a = samples[lo];
-      const b = samples[hi];
-      const span = b.y - a.y;
-      if (span <= 0.001) return a.len;
-      const frac = (targetY - a.y) / span;
-      return a.len + frac * (b.len - a.len);
-    };
+      const st = ScrollTrigger.create({
+        trigger: wrapperEl,
+        start: 'top top',
+        end: 'bottom bottom',
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          if (!mobileFillRef.current) return;
+          const progress = Math.max(0.04, self.progress);
+          mobileFillRef.current.style.transform = `scaleY(${progress.toFixed(4)})`;
+        },
+      });
 
-    pDark.style.strokeDasharray = `${totalLen}`;
-    pLime.style.strokeDasharray = `${totalLen}`;
+      return () => st.kill();
+    }
+
+    const inkEl = limeInkPathRef.current;
+    if (!inkEl || !svgState.pathData) return undefined;
+
+    const totalLen = inkEl.getTotalLength();
+    if (!totalLen || !Number.isFinite(totalLen)) return undefined;
+
+    const paths = [glowPathRef.current, casingPathRef.current, inkEl].filter(Boolean);
+    const dashLenStr = totalLen.toFixed(2);
+    paths.forEach((p) => {
+      p.style.strokeDasharray = dashLenStr;
+    });
 
     const setDrawnLen = (len) => {
-      const clampedLen = Math.max(0, Math.min(totalLen, len));
-      const offset = Math.max(0, totalLen - clampedLen);
-      pDark.style.strokeDashoffset = `${offset}`;
-      pLime.style.strokeDashoffset = `${offset}`;
-      updateTips(clampedLen);
-    };
-
-    const computeTargetLen = (progress) => {
-      if (window.scrollY <= 4 || progress <= 0.002) return 0;
-      if (progress >= 0.992) return totalLen;
-      const targetY = window.scrollY + window.innerHeight * (0.32 + 0.34 * progress);
-      return lenForTargetY(targetY);
-    };
-
-    const maxScroll = Math.max(1, wrapper.scrollHeight - window.innerHeight);
-    const initialProgress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-    setDrawnLen(computeTargetLen(initialProgress));
-
-    const haloProxy = { level: 0 };
-    const applyHalo = () => {
-      const rVal = (8 + haloProxy.level * 6).toFixed(2);
-      const opVal = (0.35 + haloProxy.level * 0.5).toFixed(2);
-      [tipRingDarkRef.current, tipRingLimeRef.current].forEach((ring) => {
-        if (ring) {
-          ring.setAttribute('r', rVal);
-          ring.setAttribute('opacity', opVal);
-        }
+      const clamped = Math.min(totalLen, Math.max(0, len));
+      const offsetStr = Math.max(0, totalLen - clamped).toFixed(2);
+      paths.forEach((p) => {
+        p.style.strokeDashoffset = offsetStr;
       });
+
+      const pt = inkEl.getPointAtLength(clamped);
+      const cx = pt.x.toFixed(2);
+      const cy = pt.y.toFixed(2);
+      if (tipRingRef.current) {
+        tipRingRef.current.setAttribute('cx', cx);
+        tipRingRef.current.setAttribute('cy', cy);
+      }
+      if (tipDotRef.current) {
+        tipDotRef.current.setAttribute('cx', cx);
+        tipDotRef.current.setAttribute('cy', cy);
+      }
     };
-    const quickHalo = gsap.quickTo(haloProxy, 'level', {
-      duration: 0.2,
+
+    if (reducedMotion) {
+      setDrawnLen(totalLen);
+      return undefined;
+    }
+
+    const initialY = window.scrollY + window.innerHeight * 0.24;
+    const lenProxy = { len: lenForTargetY(inkEl, totalLen, initialY) };
+    setDrawnLen(lenProxy.len);
+
+    const quickLen = gsap.quickTo(lenProxy, 'len', {
+      duration: 0.16,
       ease: 'power2.out',
-      onUpdate: applyHalo,
+      onUpdate: () => setDrawnLen(lenProxy.len),
     });
+
+    const haloProxy = { boost: 0 };
+    const quickHalo = gsap.quickTo(haloProxy, 'boost', {
+      duration: 0.24,
+      ease: 'power2.out',
+      onUpdate: () => {
+        if (!tipRingRef.current) return;
+        const b = haloProxy.boost;
+        tipRingRef.current.setAttribute('r', (9 + b * 6).toFixed(2));
+        tipRingRef.current.setAttribute('opacity', (0.55 + b * 0.45).toFixed(2));
+      },
+    });
+
+    const resetHalo = () => quickHalo(0);
 
     const st = ScrollTrigger.create({
-      trigger: wrapper,
+      trigger: wrapperEl,
       start: 'top top',
       end: 'bottom bottom',
+      invalidateOnRefresh: true,
       onUpdate: (self) => {
-        setDrawnLen(computeTargetLen(self.progress));
-        const velLevel = Math.min(1, Math.abs(self.getVelocity()) / 2400);
-        quickHalo(velLevel);
+        const progress = self.progress;
+        const targetY =
+          window.scrollY + window.innerHeight * (0.24 + 0.52 * progress);
+        const targetLen =
+          progress >= 0.995 ? totalLen : lenForTargetY(inkEl, totalLen, targetY);
+        quickLen(targetLen);
+
+        const speed = Math.min(1, Math.abs(self.getVelocity()) / 1800);
+        quickHalo(speed);
       },
-      onScrubComplete: () => {
-        quickHalo(0);
-      },
+      onScrubComplete: resetHalo,
     });
 
-    return () => {
-      gsap.killTweensOf(haloProxy);
-      st.kill();
-    };
-  }, [geometry.pathData, wrapperRef]);
+    ScrollTrigger.addEventListener('scrollEnd', resetHalo);
 
-  const isDarkMobile = activeTheme === 'dark';
+    return () => {
+      st.kill();
+      ScrollTrigger.removeEventListener('scrollEnd', resetHalo);
+      gsap.killTweensOf(lenProxy);
+      gsap.killTweensOf(haloProxy);
+    };
+  }, [wrapperRef, svgState.pathData, svgState.width, svgState.height, reducedMotion]);
 
   return (
     <>
-      {/* Desktop Continuous Zero-Gap Dual-Masked SVG Thread */}
-      <div
-        className="hidden md:block absolute inset-0 pointer-events-none z-[11] overflow-hidden"
-        aria-hidden="true"
-      >
-        {geometry.pathData && (
-          <svg
-            width={geometry.width}
-            height={geometry.height}
-            viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-            fill="none"
-            className="block w-full h-full"
-          >
-            <defs>
-              <clipPath id="kx-thread-clip-light" clipPathUnits="userSpaceOnUse">
-                {geometry.lightBands.map((b, idx) => (
-                  <rect
-                    key={idx}
-                    x="0"
-                    y={b.top}
-                    width={geometry.width}
-                    height={b.height}
-                  />
-                ))}
-              </clipPath>
-              <clipPath id="kx-thread-clip-dark" clipPathUnits="userSpaceOnUse">
-                {geometry.darkBands.map((b, idx) => (
-                  <rect
-                    key={idx}
-                    x="0"
-                    y={b.top}
-                    width={geometry.width}
-                    height={b.height}
-                  />
-                ))}
-              </clipPath>
-            </defs>
+      {/* Desktop kinetic telemetry spline */}
+      {svgState.pathData && svgState.width > 0 && svgState.height > 0 && (
+        <svg
+          className="pointer-events-none absolute left-0 top-0 z-20 hidden md:block"
+          width={svgState.width}
+          height={svgState.height}
+          viewBox={`0 0 ${svgState.width} ${svgState.height}`}
+          fill="none"
+          aria-hidden="true"
+        >
+          {/* Quiet continuous architectural track guide */}
+          <path
+            d={svgState.pathData}
+            stroke="rgba(40, 43, 30, 0.11)"
+            strokeWidth="1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
 
-            {/* Dark Olive ink over Warm Stone and Acid Lime zones */}
-            <g clipPath="url(#kx-thread-clip-light)">
-              <path
-                d={geometry.pathData}
-                stroke="#282B1E"
-                strokeWidth="1"
-                strokeDasharray="3 7"
-                strokeLinecap="round"
-                opacity="0.18"
-              />
-              <path
-                ref={darkInkPathRef}
-                d={geometry.pathData}
-                stroke="#282B1E"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity="0.8"
-              />
-              <circle
-                ref={tipRingDarkRef}
-                r="8"
-                stroke="#282B1E"
-                strokeWidth="1.25"
-                opacity="0.35"
-              />
-              <circle ref={tipDarkRef} r="3.5" fill="#282B1E" />
-            </g>
+          {/* Ambient lime green glow underlayer */}
+          <path
+            ref={glowPathRef}
+            d={svgState.pathData}
+            stroke="#D2FF00"
+            strokeOpacity="0.22"
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
 
-            {/* Acid Lime ink over Deep Olive and Obsidian surfaces */}
-            <g clipPath="url(#kx-thread-clip-dark)">
-              <path
-                d={geometry.pathData}
-                stroke="#D2FF00"
-                strokeWidth="1"
-                strokeDasharray="3 7"
-                strokeLinecap="round"
-                opacity="0.22"
-              />
-              <path
-                ref={limeInkPathRef}
-                d={geometry.pathData}
-                stroke="#D2FF00"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity="0.92"
-              />
+          {/* Contrast casing so neon green remains crisp on warm stone light sections */}
+          <path
+            ref={casingPathRef}
+            d={svgState.pathData}
+            stroke="#1F2217"
+            strokeOpacity="0.55"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Primary unified electric lime ink */}
+          <path
+            ref={limeInkPathRef}
+            d={svgState.pathData}
+            stroke="#D2FF00"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Glowing telemetry tip node */}
+          {!reducedMotion && (
+            <g>
               <circle
-                ref={tipRingLimeRef}
-                r="8"
+                ref={tipRingRef}
+                cx="0"
+                cy="0"
+                r="9"
+                fill="rgba(210, 255, 0, 0.18)"
                 stroke="#D2FF00"
                 strokeWidth="1.25"
-                opacity="0.35"
+                opacity="0.55"
               />
-              <circle ref={tipLimeRef} r="3.5" fill="#D2FF00" />
+              <circle
+                ref={tipDotRef}
+                cx="0"
+                cy="0"
+                r="4"
+                fill="#D2FF00"
+                stroke="#1F2217"
+                strokeWidth="1.5"
+              />
             </g>
-          </svg>
-        )}
-      </div>
+          )}
+        </svg>
+      )}
 
-      {/* Mobile Vertical Edge Scroll Hairline */}
+      {/* Mobile unified electric lime right-edge scroll rail (< 768px) */}
       <div
-        className="md:hidden fixed right-1 top-20 bottom-6 w-[2px] pointer-events-none z-30 rounded-full overflow-hidden"
-        style={{
-          backgroundColor: isDarkMobile ? 'rgba(210, 255, 0, 0.18)' : 'rgba(40, 43, 30, 0.14)',
-        }}
+        className="md:hidden fixed right-1.5 top-20 bottom-6 w-[3px] pointer-events-none z-20 rounded-full bg-[#1F2217]/[0.18]"
         aria-hidden="true"
       >
         <div
-          ref={mobileRailFillRef}
-          className="w-full origin-top transition-colors duration-200 rounded-full"
+          ref={mobileFillRef}
+          className="h-full w-full origin-top rounded-full bg-[#D2FF00]"
           style={{
-            height: '100%',
-            transform: 'scaleY(0.06)',
-            backgroundColor: isDarkMobile ? '#D2FF00' : '#282B1E',
+            transform: reducedMotion ? 'scaleY(1)' : 'scaleY(0.04)',
+            boxShadow: '0 0 6px rgba(210, 255, 0, 0.45)',
+            outline: '0.5px solid rgba(31, 34, 23, 0.4)',
           }}
         />
       </div>

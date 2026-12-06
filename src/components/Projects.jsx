@@ -16,6 +16,8 @@ export default function Projects() {
   const { lenisRef, openCaseStudy } = useScrollControl();
   const sectionRef = useRef(null);
   const pinStageRef = useRef(null);
+  const stageInnerRef = useRef(null);
+  const archCapRef = useRef(null);
   const underlineRef = useRef(null);
   const deckCardRefs = useRef([]);
   const stickyWrapRefs = useRef([]);
@@ -92,6 +94,47 @@ export default function Projects() {
             once: true,
           },
         });
+      }
+
+      if (archCapRef.current) {
+        gsap.set(archCapRef.current, { scaleY: 0.08 });
+        const archTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top bottom',
+            end: 'top top',
+            scrub: true,
+            invalidateOnRefresh: true,
+          },
+        });
+        archTl
+          .to(archCapRef.current, { scaleY: 1, duration: 0.38, ease: 'power2.out' })
+          .to(archCapRef.current, { scaleY: 0.94, duration: 0.2, ease: 'none' })
+          .to(archCapRef.current, { scaleY: 0, duration: 0.42, ease: 'power2.inOut' });
+      }
+
+      if (stageInnerRef.current) {
+        gsap.fromTo(
+          stageInnerRef.current,
+          { y: 64 },
+          {
+            y: 0,
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'top top',
+              scrub: true,
+              invalidateOnRefresh: true,
+              onLeave: () => {
+                if (stageInnerRef.current) {
+                  gsap.set(stageInnerRef.current, { clearProps: 'transform' });
+                }
+              },
+            },
+          }
+        );
       }
     }, section);
 
@@ -366,9 +409,46 @@ export default function Projects() {
       id="projects"
       ref={sectionRef}
       data-canvas-theme="dark"
-      className="relative isolate w-full bg-[#11120E] text-[#F2F2EC] overflow-x-clip"
+      className="relative isolate z-20 w-full bg-[#11120E] text-[#F2F2EC]"
     >
-      <ContourField variant="dark" />
+      <div
+        ref={archCapRef}
+        aria-hidden="true"
+        style={{ transform: 'scaleY(0.08)' }}
+        className="pointer-events-none motion-reduce:hidden absolute inset-x-0 bottom-full -mb-px h-[96px] sm:h-[140px] lg:h-[190px] origin-bottom will-change-transform z-20"
+      >
+        <svg
+          viewBox="0 0 1440 180"
+          preserveAspectRatio="none"
+          className="block w-full h-full overflow-visible"
+        >
+          <defs>
+            <linearGradient id="kx-projects-dome-shadow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#11120E" stopOpacity="0" />
+              <stop offset="58%" stopColor="#11120E" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#11120E" stopOpacity="0.62" />
+            </linearGradient>
+            <linearGradient id="kx-projects-dome-rim" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#F2F2EC" stopOpacity="0.08" />
+              <stop offset="50%" stopColor="#D2FF00" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#F2F2EC" stopOpacity="0.08" />
+            </linearGradient>
+          </defs>
+          <path d="M 0 180 Q 720 -175 1440 180 Z" fill="url(#kx-projects-dome-shadow)" />
+          <path d="M 0 180 Q 720 -120 1440 180 Z" fill="#11120E" />
+          <path
+            d="M 0 180 Q 720 -120 1440 180"
+            fill="none"
+            stroke="url(#kx-projects-dome-rim)"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <ContourField variant="dark" />
+      </div>
 
       <div
         data-thread-anchor="projects-top"
@@ -385,7 +465,7 @@ export default function Projects() {
         ref={pinStageRef}
         className="relative z-10 w-full lg:h-[100dvh] py-20 lg:pt-20 lg:pb-8 px-4 sm:px-8 lg:flex lg:flex-col lg:justify-center overflow-hidden"
       >
-        <div className="max-w-[1440px] w-full mx-auto space-y-8 lg:space-y-5">
+        <div ref={stageInnerRef} className="max-w-[1440px] w-full mx-auto space-y-8 lg:space-y-5">
           {/* Header + Deck Controls */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
             <div>

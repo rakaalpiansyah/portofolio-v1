@@ -104,18 +104,17 @@ export default function Contact() {
 
       gsap.fromTo(
         '.contact-reveal-item',
-        { y: 24, opacity: 0 },
+        { y: 32, opacity: 0.2 },
         {
           y: 0,
           opacity: 1,
-          duration: 0.75,
-          stagger: 0.08,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
+          stagger: 0.12,
+          ease: 'power2.out',
           scrollTrigger: {
             trigger: section,
-            start: 'top 84%',
-            once: true,
+            start: 'top 88%',
+            end: 'top 38%',
+            scrub: 0.45,
           },
         }
       );
@@ -123,17 +122,17 @@ export default function Contact() {
       if (discScrubRef.current) {
         gsap.fromTo(
           discScrubRef.current,
-          { opacity: 0, y: 20 },
+          { y: 44, scale: 0.9, opacity: 0.25 },
           {
+            y: -16,
+            scale: 1,
             opacity: 1,
-            y: 0,
-            duration: 0.75,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
+            ease: 'none',
             scrollTrigger: {
               trigger: section,
-              start: 'top 84%',
-              once: true,
+              start: 'top 88%',
+              end: 'bottom 25%',
+              scrub: 0.55,
             },
           }
         );

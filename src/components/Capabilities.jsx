@@ -51,15 +51,41 @@ function StickyCapCard({ index, total, isPinned, onClick, prefersReduced, childr
 
 export default function Capabilities({ onNavigate }) {
   const sectionRef = useRef(null);
+  const contentWrapRef = useRef(null);
+  const exitScrimRef = useRef(null);
   const gridRef = useRef(null);
   const leftTrackRef = useRef(null);
   const rightTrackRef = useRef(null);
   const [activeTrack, setActiveTrack] = useState('systems');
   const [mobileFilter, setMobileFilter] = useState('all');
   const [pinnedCap, setPinnedCap] = useState(null);
+  const [stickyTop, setStickyTop] = useState(0);
   const { lang, t } = useLanguage();
 
   const prefersReduced = Boolean(useReducedMotion());
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const updateStickyTop = () => {
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const sh = section.offsetHeight || 0;
+      setStickyTop(Math.min(0, Math.round(vh - sh)));
+    };
+
+    updateStickyTop();
+    const rafId = requestAnimationFrame(() => ScrollTrigger.refresh());
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateStickyTop) : null;
+    if (ro) ro.observe(section);
+    window.addEventListener('resize', updateStickyTop, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', updateStickyTop);
+    };
+  }, [mobileFilter, lang]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -126,6 +152,80 @@ export default function Capabilities({ onNavigate }) {
           clearProps: 'transform',
         });
       };
+    });
+
+    const nextSection = section.nextElementSibling;
+
+    const addExitDepth = (query, { y, scale, scrimOpacity }) => {
+      mm.add(query, () => {
+        if (!nextSection) return;
+
+        if (contentWrapRef.current) {
+          gsap.fromTo(
+            contentWrapRef.current,
+            { y: 0, scale: 1 },
+            {
+              y,
+              scale,
+              ease: 'none',
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: nextSection,
+                start: 'top bottom',
+                end: 'top top',
+                scrub: true,
+                invalidateOnRefresh: true,
+                onLeaveBack: () => {
+                  if (contentWrapRef.current) {
+                    gsap.set(contentWrapRef.current, { clearProps: 'transform' });
+                  }
+                },
+              },
+            }
+          );
+        }
+
+        if (exitScrimRef.current) {
+          gsap.fromTo(
+            exitScrimRef.current,
+            { opacity: 0 },
+            {
+              opacity: scrimOpacity,
+              ease: 'none',
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: nextSection,
+                start: 'top bottom',
+                end: 'top top',
+                scrub: true,
+                invalidateOnRefresh: true,
+                onLeaveBack: () => {
+                  if (exitScrimRef.current) {
+                    gsap.set(exitScrimRef.current, { clearProps: 'opacity' });
+                  }
+                },
+              },
+            }
+          );
+        }
+
+        return () => {
+          if (contentWrapRef.current) gsap.set(contentWrapRef.current, { clearProps: 'transform' });
+          if (exitScrimRef.current) gsap.set(exitScrimRef.current, { clearProps: 'opacity' });
+        };
+      });
+    };
+
+    addExitDepth('(min-width: 768px)', {
+      y: -44,
+      scale: 0.89,
+      scrimOpacity: 0.72,
+    });
+
+    addExitDepth('(max-width: 767px)', {
+      y: -24,
+      scale: 0.91,
+      scrimOpacity: 0.68,
     });
 
     return () => {
@@ -237,9 +337,17 @@ export default function Capabilities({ onNavigate }) {
       id="capabilities"
       ref={sectionRef}
       data-canvas-theme="light"
-      className="relative isolate w-full bg-[#F2F2EC] text-[#11120E] py-16 md:py-28 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-x-clip"
+      data-sticky-underlay="true"
+      style={{ top: `${stickyTop}px` }}
+      className="sticky motion-reduce:relative motion-reduce:!top-auto isolate z-10 w-full bg-[#F2F2EC] text-[#11120E] pt-16 pb-24 md:pt-28 md:pb-32 px-4 sm:px-8 border-t border-[#282B1E]/15 overflow-x-clip"
     >
       <ContourField variant="stone" />
+
+      <div
+        ref={exitScrimRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-20 bg-[#11120E] opacity-0"
+      />
 
       <div
         data-thread-anchor="capabilities-top"
@@ -249,10 +357,13 @@ export default function Capabilities({ onNavigate }) {
       <div
         data-thread-anchor="capabilities-bottom"
         aria-hidden="true"
-        className="hidden md:block pointer-events-none absolute left-4 bottom-8 w-2 h-2"
+        className="hidden md:block pointer-events-none absolute left-4 bottom-16 w-2 h-2"
       />
 
-      <div className="relative z-10 max-w-[1440px] mx-auto space-y-10 md:space-y-14">
+      <div
+        ref={contentWrapRef}
+        className="relative z-10 max-w-[1440px] mx-auto space-y-10 md:space-y-14 origin-center will-change-transform"
+      >
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-3">
             <h2 className="kx-display text-[clamp(2.6rem,6vw,5.25rem)] leading-[0.86] text-[#11120E]">

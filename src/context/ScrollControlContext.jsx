@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 
 const ScrollControlContext = createContext(null);
 const MODAL_LOCK_TOKENS = new Set(['menu', 'reel-modal', 'case-drawer']);
+const BODY_OVERFLOW_LOCK_TOKENS = new Set(['menu']);
 
 export function ScrollControlProvider({ children }) {
   const lenisRef = useRef(null);
@@ -19,6 +20,9 @@ export function ScrollControlProvider({ children }) {
   const syncScrollEngines = useCallback(() => {
     const tokens = lockTokensRef.current;
     const anyModal = Array.from(tokens).some((tok) => MODAL_LOCK_TOKENS.has(tok));
+    const needsBodyOverflowLock = Array.from(tokens).some((tok) =>
+      BODY_OVERFLOW_LOCK_TOKENS.has(tok)
+    );
     const anyLock = tokens.size > 0;
 
     if (lenisRef.current) {
@@ -30,7 +34,7 @@ export function ScrollControlProvider({ children }) {
     }
 
     if (typeof document !== 'undefined') {
-      if (anyModal) {
+      if (needsBodyOverflowLock) {
         if (document.body.style.overflow !== 'hidden') {
           prevOverflowRef.current = document.body.style.overflow;
         }
@@ -165,7 +169,9 @@ export function ScrollControlProvider({ children }) {
         typeof selectorOrEl === 'string' ? document.querySelector(selectorOrEl) : selectorOrEl;
       if (!target) return;
 
-      const host = target.closest('.pin-spacer') || target;
+      const host = target.hasAttribute?.('data-sticky-underlay')
+        ? target.parentElement || target
+        : target.closest('.pin-spacer') || target;
       const targetY = Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY));
 
       if (typeof selectorOrEl === 'string' && selectorOrEl.startsWith('#') && window.history?.replaceState) {
