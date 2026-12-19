@@ -41,6 +41,12 @@ async function check(browser, width) {
       requestAnimationFrame(measure);
     }));
     assert.ok(travel > 28, 'First stride travelled ' + travel + ' px');
+    await page.keyboard.press('Tab');
+    await pet.focus();
+    const focus = await pet.boundingBox();
+    await page.waitForTimeout(550);
+    assert.deepEqual(await pet.boundingBox(), focus, 'Keyboard focus should stop travel');
+    await pet.blur();
   }
   const box = await pet.boundingBox();
   const x = box.x + box.width / 2;
@@ -64,7 +70,7 @@ async function check(browser, width) {
     await pose('fall');
     await pose('land');
     const landed = await pet.boundingBox();
-    assert.ok(Math.abs(landed.y - (820 - box.height - (touch ? 80 : 96))) < 1);
+    assert.ok(Math.abs(landed.y - initial.y) < 1, 'Land back on the walking baseline');
     assert.ok(landed.x >= 0 && landed.x + landed.width <= width);
     await pose('idle');
   } else {
@@ -78,9 +84,11 @@ async function check(browser, width) {
   if (!reduced) {
     await pet.press('Enter');
     await pose('joy');
+    const focus = await pet.boundingBox();
     await page.mouse.move(300, 500);
     await page.waitForSelector('.raka-pet[data-pose=settle]', {timeout: 21000});
     await pose('sit');
+    assert.deepEqual(await pet.boundingBox(), focus, 'Stay in place when resting with keyboard focus');
     await page.waitForSelector('.raka-pet[data-pose=doze]', {timeout: 16000});
     await page.waitForSelector('.raka-pet[data-pose=sleep]', {timeout: 21000});
     if (touch) await pet.tap();

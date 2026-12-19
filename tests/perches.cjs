@@ -42,6 +42,17 @@ async function check(browser, width) {
       sample();
     });
     await pose('jump');
+    // A new scroll mid-flight must not start a second crouch in the air.
+    await page.waitForTimeout(85);
+    await scroll('capabilities');
+    await page.waitForFunction(() => {
+      const pet = document.querySelector('.raka-pet');
+      const r = pet.getBoundingClientRect();
+      return pet.dataset.pose === 'sit' &&
+        document.elementFromPoint(r.x + r.width/2, r.bottom + 4)?.closest('#capabilities');
+    });
+    await page.evaluate(() => window.scrollTo(0, 110));
+    await pose('jump');
     await pose('sit');
     assert.ok(await pet.getAttribute('data-perched'));
     const frames = await pet.evaluate(async el => {
@@ -87,7 +98,20 @@ async function check(browser, width) {
     assert.ok(audit.poses.includes('prepare'));
     audit.poses.forEach((pose, i) => {
       if (pose === 'jump' && i > 0) assert.equal(audit.poses[i-1], 'prepare');
+      if (pose === 'jump') assert.ok(['settle','fall','land'].includes(audit.poses[i+1]), audit.poses.join(' '));
     });
+    if (width === 390) {
+      await page.evaluate(() => window.scrollTo(0, 1100));
+      await pose('jump');
+      await pose('sit');
+      const copy = page.locator('#about button[data-cursor="COPY"]');
+      const button = await copy.boundingBox();
+      const body = await pet.boundingBox();
+      assert.ok(button.y < 820 && button.y > 0, 'Copy Email is visible');
+      assert.ok(body.x + body.width <= button.x || body.x >= button.x + button.width ||
+        body.y + body.height * 1.2 <= button.y || body.y >= button.y + button.height,
+        'Leave the Copy Email button clear, including swinging feet');
+    }
   }
   assert.deepEqual(errors, []);
   await page.close();

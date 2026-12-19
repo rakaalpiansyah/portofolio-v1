@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { findPerch, jumpPoint, perchPosition } from './petPerches';
+import { findPerch, jumpPoint, perchPosition, safeSpot, visibleControls } from './petPerches';
 import { climbPlan, fallPlan, spritePlayer, walkPlan } from './petMotion';
 import './PortfolioPet.css';
 
@@ -28,6 +28,11 @@ export default function PortfolioPet({ stopped, hidden }) {
     let perch, scrollTimer, followFrame;
     let lastScroll = window.scrollY;
 
+    function ground(height) {
+      const inset = parseFloat(getComputedStyle(pet).getPropertyValue('--floor-inset'));
+      return Math.max(0, innerHeight - height - inset);
+    }
+
     function detach() {
       cancelAnimationFrame(followFrame);
       perch = null;
@@ -53,10 +58,9 @@ export default function PortfolioPet({ stopped, hidden }) {
       if (!pos) return rest();
       cancel();
       perch = seat;
-      lastScroll = window.scrollY;
+      if (manual) lastScroll = window.scrollY;
       pet.dataset.perched = seat.node.closest('h1,h2,h3,h4,p') ? 'heading' :
         seat.node.matches('button,a') ? 'control' : 'edge';
-      pet.style.setProperty('--seat-scale', Math.min(seat.scale, .88));
       place(pos.x, pos.y);
       if (active) settle(manual ? 360 : 620);
       else {
@@ -75,7 +79,7 @@ export default function PortfolioPet({ stopped, hidden }) {
 
     function takeOff(seat) {
       const from = pet.getBoundingClientRect();
-      const to = perchPosition(seat, from);
+      const to = seat.point || perchPosition(seat, from);
       if (!to) return rest();
       pose('jump');
       travelling = true;
@@ -83,13 +87,66 @@ export default function PortfolioPet({ stopped, hidden }) {
       player.play(duration * .88, progress => {
         // Join the existing jump at the bottom of the crouch.
         const t = .12 + progress * .88;
-        const target = perchPosition(seat, from) || to;
-        const { x, y, shadow, tilt } = jumpPoint(from, target, t);
+        const { x, y, shadow, tilt } = jumpPoint(from, to, t);
         pet.style.transform = `translate3d(${x-from.left}px,${y-from.top}px,0)`;
         pet.style.setProperty('--shadow', shadow);
         pet.style.setProperty('--tilt', tilt + 'deg');
         player.show('jump', t);
-      }, () => landOn(seat));
+      }, () => {
+        // A scroll may have carried the ledge away during flight. Finish the
+        // landing at the original destination before choosing another one.
+        const live = !seat.point && perchPosition(seat, from);
+        if (live && Math.hypot(live.x - to.x, live.y - to.y) < 10) return landOn(seat);
+        pose('land');
+        pet.style.setProperty('--impact', .4);
+        player.play(260, t => player.show('land', t), () => {
+          rest();
+          if (!seat.point) queueScroll(true);
+        });
+      });
+    }
+
+    function avoidControls() {
+      const box = pet.getBoundingClientRect();
+      const point = safeSpot(box, box.x, box.y, visibleControls(pet));
+      if (point.x !== box.x || point.y !== box.y) {
+        if (travelling) rest();
+        place(point.x, point.y);
+      }
+    }
+
+    function queueScroll(retry = false) {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(chooseSeat, 150, retry);
+    }
+
+    function chooseSeat(retry) {
+      if (drag || pet.matches(':focus-visible')) return;
+      if (['prepare','jump','land','fall','wake','settle','wave','joy'].includes(pet.dataset.pose)) {
+        return queueScroll(retry);
+      }
+      const delta = window.scrollY - lastScroll;
+      const box = pet.getBoundingClientRect();
+      const attached = perchPosition(perch, box);
+      if (!retry && Math.abs(delta) < 42 && (attached || !perch)) {
+        if (!perch) avoidControls();
+        return;
+      }
+      lastScroll = window.scrollY;
+      const next = findPerch(pet, perch, delta);
+      if (next && next.node === perch?.node && next.ratio === perch.ratio) return;
+      if (!next && attached) return;
+      if (!next && !perch) {
+        if (travelling) rest();
+        avoidControls();
+        return;
+      }
+      if (seated || drowsy) {
+        wake(() => {
+          const target = findPerch(pet, perch, delta);
+          jump(target || { point: safeSpot(box, 4, ground(box.height), visibleControls(pet)) });
+        });
+      } else jump(next);
     }
 
     function onScroll() {
@@ -98,6 +155,9 @@ export default function PortfolioPet({ stopped, hidden }) {
         if (perch) {
           if (perchPosition(perch, pet.getBoundingClientRect())) follow();
           else reset();
+        } else {
+          clearTimeout(scrollTimer);
+          scrollTimer = setTimeout(avoidControls, 100);
         }
         return;
       }
@@ -106,23 +166,7 @@ export default function PortfolioPet({ stopped, hidden }) {
         cancelAnimationFrame(followFrame);
         followFrame = requestAnimationFrame(follow);
       }
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        if (drag || pet.matches(':focus-visible') || ['lift', 'fall', 'land'].includes(pet.dataset.pose)) return;
-        const delta = window.scrollY - lastScroll;
-        if (Math.abs(delta) < 42 && (!perch || perchPosition(perch, pet.getBoundingClientRect()))) return;
-        lastScroll = window.scrollY;
-        const next = findPerch(pet, perch, delta);
-        if (next && (next.node !== perch?.node || next.ratio !== perch?.ratio)) {
-          // A pinned panel may have moved between waking up and taking off.
-          if (seated || drowsy) wake(() => jump(findPerch(pet, perch, delta)));
-          else jump(next);
-        } else if (!next && (perch || pet.dataset.pose === 'jump')) {
-          rest();
-          // No safe seat in this viewport. Leave the reading column clear.
-          place(4, innerHeight - pet.offsetHeight - 96);
-        }
-      }, 150);
+      queueScroll();
     }
 
     function place(x, y) {
@@ -157,7 +201,10 @@ export default function PortfolioPet({ stopped, hidden }) {
       follow();
       seated = t;
       if (perch) {
-        pet.style.setProperty('--hang', (25 * t*t*(3-2*t)) + '%');
+        const eased = t*t*(3-2*t);
+        const hang = pet.dataset.perched === 'heading' ? 27 : 25;
+        pet.style.setProperty('--hang', (hang * eased) + '%');
+        pet.style.setProperty('--seat-scale', 1 - (1 - Math.min(perch.scale, .88)) * eased);
       }
       player.show(perch ? 'perch' : 'settle', t);
     }
@@ -174,7 +221,7 @@ export default function PortfolioPet({ stopped, hidden }) {
       if (!active) return player.show('idle');
       const remaining = SIT_AFTER - (performance.now() - lastActivity);
       if (remaining <= 0) {
-        const target = findPerch(pet, null, 1);
+        const target = !pet.matches(':focus-visible') && findPerch(pet, null, 1);
         if (target) jump(target);
         else settle();
         return;
@@ -189,10 +236,10 @@ export default function PortfolioPet({ stopped, hidden }) {
       else player.loop('sit', 520);
       timer = setTimeout(() => {
         pose('doze');
-        player.play(1550, setDrowsy, () => {
+        player.finishSwing(() => player.play(1550, setDrowsy, () => {
           pose('sleep');
           player.loop(perch ? 'nap' : 'sleep', 425);
-        });
+        }));
       }, SLEEP_AFTER - (performance.now() - lastActivity) - 1550);
     }
 
@@ -203,7 +250,7 @@ export default function PortfolioPet({ stopped, hidden }) {
         const from = seated;
         player.play((done === rest ? 1050 : 380) * from, t => setSeat(from * (1 - t)), done);
       };
-      if (!drowsy) return stand();
+      if (!drowsy) return player.finishSwing(stand);
       const from = drowsy;
       player.play(850 * from, t => setDrowsy(from * (1 - t)), stand);
     }
@@ -215,16 +262,27 @@ export default function PortfolioPet({ stopped, hidden }) {
       const mobile = innerWidth < 768;
       const edge = mobile ? 5 : 16;
       const right = Math.max(edge, innerWidth - box.width - edge);
-      const bottom = Math.max(0, innerHeight - box.height - (mobile ? 80 : 96));
+      const bottom = ground(box.height);
       const upper = Math.min(bottom, 96);
+      // A drag or a visit to a ledge can interrupt a climb. Walk back to
+      // the wall before reaching for it again.
+      if (corner === 1 && right - box.left > box.height * .37) corner = 0;
+      if (corner === 3 && box.left - edge > box.height * .37) corner = 2;
       const direction = corner < 2 ? 1 : -1;
       const advance = () => { corner = (corner + 1) % 4; };
 
       if (corner % 2 === 0) {
         const distance = direction > 0 ? right - box.left : box.left - edge;
-        const plan = walkPlan(distance, box.height, remaining);
+        let clear = distance;
+        for (const r of visibleControls(pet)) {
+          if (r.bottom <= box.top || r.top >= box.bottom) continue;
+          if (direction > 0 && r.right > box.left) clear = Math.min(clear, r.left - box.right);
+          if (direction < 0 && r.left < box.right) clear = Math.min(clear, box.left - r.right);
+        }
+        const plan = walkPlan(clear, box.height, remaining);
         if (!plan) {
-          advance();
+          if (clear < distance) corner = direction > 0 ? 2 : 0;
+          else advance();
           return rest();
         }
         pose('walk');
@@ -271,7 +329,7 @@ export default function PortfolioPet({ stopped, hidden }) {
       const sleeping = ['sit', 'doze', 'sleep', 'settle'].includes(pet.dataset.pose);
       if (sleeping && event.type === 'pointermove') return;
       lastActivity = performance.now();
-      if (sleeping) wake();
+      if (sleeping && !pet.matches(':focus-visible')) wake();
     }
 
     function greet(event) {
@@ -330,17 +388,24 @@ export default function PortfolioPet({ stopped, hidden }) {
     function drop(vx, vy) {
       const box = pet.getBoundingClientRect();
       const bottom = innerHeight - box.height;
-      // Keep the release link clear unless the visitor dragged below its row.
-      const safe = bottom - (innerWidth < 768 ? 80 : 96);
+      const safe = ground(box.height);
       const floor = Math.max(box.top, box.top > safe ? bottom : safe);
       const plan = fallPlan(box, innerWidth - box.width, floor, vx, vy);
+      const end = plan.at(1);
+      const safeEnd = safeSpot(box, end.x, floor, visibleControls(pet));
+      const shiftX = safeEnd.x - end.x;
+      const shiftY = safeEnd.y - floor;
       pose('fall');
       travelling = true;
-      player.play(plan.duration, t => {
+      player.play(Math.max(plan.duration, Math.min(360, Math.hypot(shiftX, shiftY) * 3)), t => {
         const { x, y } = plan.at(t);
-        pet.style.transform = `translate3d(${x - box.left}px,${y - box.top}px,0)`;
-        pet.style.setProperty('--gap', `${floor - y}px`);
-        pet.style.setProperty('--shadow', Math.max(0, 1 - (floor - y) / box.height));
+        const ease = t*t*(3-2*t);
+        const left = Math.max(0, Math.min(innerWidth - box.width, x + shiftX * ease));
+        const top = Math.max(0, Math.min(bottom, y + shiftY * ease));
+        const gap = Math.max(0, safeEnd.y - top);
+        pet.style.transform = `translate3d(${left - box.left}px,${top - box.top}px,0)`;
+        pet.style.setProperty('--gap', `${gap}px`);
+        pet.style.setProperty('--shadow', Math.max(0, 1 - gap / box.height));
         player.show('fall', t);
       }, () => {
         pose('land');
@@ -362,7 +427,10 @@ export default function PortfolioPet({ stopped, hidden }) {
       } else if (moved && active) {
         const momentum = event.type === 'pointercancel' ? 0 : Math.exp(-Math.max(0, event.timeStamp - time) / 65);
         drop(vx * momentum, vy * momentum);
-      } else if (event.type === 'pointercancel' || moved) rest();
+      } else if (event.type === 'pointercancel' || moved) {
+        rest();
+        avoidControls();
+      }
       else timer = setTimeout(rest, 150);
     }
 
@@ -378,6 +446,10 @@ export default function PortfolioPet({ stopped, hidden }) {
     rest();
 
     const options = { signal: controller.signal };
+    pet.addEventListener('focus', () => {
+      if (!drag && pet.matches(':focus-visible') &&
+          ['walk','climb','prepare','jump','wake'].includes(pet.dataset.pose)) rest();
+    }, options);
     pet.addEventListener('click', greet, options);
     pet.addEventListener('pointerdown', grab, options);
     pet.addEventListener('pointermove', move, options);

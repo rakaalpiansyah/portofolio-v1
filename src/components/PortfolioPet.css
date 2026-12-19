@@ -2,7 +2,8 @@
   position: fixed;
   z-index: 35;
   left: 16px;
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  --floor-inset: 78px;
+  bottom: calc(var(--floor-inset) + env(safe-area-inset-bottom));
   width: 105px;
   height: 150px;
   touch-action: none;
@@ -91,5 +92,5 @@
   84% { transform: scaleY(calc(1 - .025 * var(--impact))); }
 }
 @media (max-width: 767px) {
-  .raka-pet { left: 4px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 70px; height: 100px; }
+  .raka-pet { left: 4px; --floor-inset: 72px; width: 70px; height: 100px; }
 }

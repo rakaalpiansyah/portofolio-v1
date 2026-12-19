@@ -117,5 +117,16 @@ export function spritePlayer(pet) {
     }
     update(start);
   }
-  return { cancel, show, loop, play };
+
+  // Both knees pass through neutral twice per cycle in the Blender clip.
+  function finishSwing(done) {
+    const [first, length] = atlas.clips.swing;
+    const frame = previous - first;
+    if (frame < 0 || frame >= length) return done();
+    const steps = Math.round(frame * 2 / length) * length / 2 - frame;
+    play(Math.abs(steps) * 38, t => {
+      show('swing', Math.round(frame + steps * t * (2 - t)) % length / length);
+    }, done);
+  }
+  return { cancel, show, loop, play, finishSwing };
 }

@@ -37,6 +37,47 @@ function elementUnder(pet, x, y) {
   return document.elementsFromPoint(x, y).find(el => !pet.contains(el));
 }
 
+// Measure only when choosing a route. Some pinned sections remain behind the
+// current one, so their off-layer links shouldn't block a landing.
+export function visibleControls(pet) {
+  const rects = [];
+  for (const node of document.querySelectorAll(controls)) {
+    if (node === pet || node.closest('[hidden],[inert]')) continue;
+    const r = node.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight ||
+        r.right <= 0 || r.left >= innerWidth) continue;
+    const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
+    const y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2;
+    if (node.contains(elementUnder(pet, x, y))) rects.push(r);
+  }
+  return rects;
+}
+
+export function safeSpot({ width, height }, x, y, rects) {
+  const clear = (left, top) => rects.every(r =>
+    left + width <= r.left || left >= r.right || top + height <= r.top || top >= r.bottom);
+  if (clear(x, y)) return { x, y };
+  const xs = [x, 0, innerWidth - width];
+  const ys = [y, Math.max(0, innerHeight - height - 96)];
+  for (const r of rects) {
+    xs.push(r.left - width - 4, r.right + 4);
+    ys.push(r.top - height - 4, r.bottom + 4);
+  }
+  let best, distance = Infinity;
+  for (const left of xs) {
+    if (left < 0 || left + width > innerWidth) continue;
+    for (const top of ys) {
+      if (top < 64 || top + height > innerHeight) continue;
+      const d = Math.hypot(left - x, top - y);
+      if (d < distance && clear(left, top)) {
+        best = { x: left, y: top };
+        distance = d;
+      }
+    }
+  }
+  return best || { x, y };
+}
+
 // Check the seated silhouette, including the sides of the head and shoes.
 function hasRoom(pet, pos, size, scale) {
   for (const dy of [.12, .32, .48, .62]) {
