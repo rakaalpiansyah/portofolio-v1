@@ -34,20 +34,19 @@ async function check(browser, width, reduced) {
       return;
     }
     await page.waitForFunction(runningLoops);
-    const toggle = async () => {
-      await page.locator('header button[aria-expanded]').click();
-      await page.locator('button[aria-label="Pause automatic animations"]').click();
-      await page.keyboard.press('Escape');
-      await page.locator('header button[aria-expanded=false]').waitFor();
-    };
-    await toggle();
-    await page.waitForFunction(() => !document.querySelector('#hero[data-idle]'));
-    await page.reload();
-    await page.locator('#hero').waitFor();
-    assert.equal(await page.evaluate(runningLoops), 0);
-    await toggle();
-    await page.waitForFunction(runningLoops);
     if (width < 768) await page.locator('header button:has-text("ID")').first().click();
+    await page.locator('header button[aria-expanded]').click();
+    const menu = page.locator('[role=dialog]:visible');
+    await menu.waitFor();
+    assert.equal(await menu.getByRole('button', {name: /pause|resume|jeda|lanjutkan/i}).count(), 0);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({state: 'hidden'});
+    await page.waitForFunction(runningLoops);
+    // Returning visitors may still have a pause preference from an older build.
+    await page.evaluate(() => localStorage.setItem('raka-pause-loops', '1'));
+    await page.reload();
+    await page.locator('#hero[data-idle]').waitFor();
+    await page.waitForFunction(runningLoops);
     await page.evaluate(() => document.querySelector('#projects').scrollIntoView());
     for (const [index, id] of projects.entries()) {
       if (width >= 1024) {
@@ -81,7 +80,7 @@ async function check(browser, width, reduced) {
     await page.evaluate(() => scrollTo(0, 0));
     await page.locator('#hero[data-idle]').waitFor();
     assert.deepEqual(errors, []);
-    console.log(width, 'loops, pause, reload, all previews and dialog passed');
+    console.log(width, 'menu, automatic motion after reload, all previews and dialog passed');
   } finally {
     await page.close();
   }

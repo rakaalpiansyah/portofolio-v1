@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react';
 
-const preference = 'raka-pause-loops';
-
 export default function useAmbientMotion(root, blocked) {
-  const [paused, setPaused] = useState(() => {
-    try {
-      return localStorage.getItem(preference) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [hidden, setHidden] = useState(document.hidden);
   const [reduced, setReduced] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
-  const stopped = paused || hidden || blocked || reduced;
+  const stopped = hidden || blocked || reduced;
 
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -30,14 +21,6 @@ export default function useAmbientMotion(root, blocked) {
       media.removeEventListener('change', sync);
     };
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(preference, paused ? '1' : '0');
-    } catch {
-      /* The toggle still works for this page in private browsing. */
-    }
-  }, [paused]);
 
   useEffect(() => {
     const host = root.current;
@@ -76,5 +59,5 @@ export default function useAmbientMotion(root, blocked) {
     };
   }, [root, stopped]);
 
-  return { paused, stopped, reduced, toggle: () => setPaused((value) => !value) };
+  return stopped;
 }

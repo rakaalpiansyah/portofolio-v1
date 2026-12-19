@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X, ArrowUpRight, Pause, Play } from '@phosphor-icons/react';
+import { X, ArrowUpRight } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import { useScrollControl } from '../context/ScrollControlContext';
 import { Z_INDEX } from '../constants/zIndex';
@@ -54,7 +54,7 @@ const MenuLocalClock = React.memo(function MenuLocalClock() {
   );
 });
 
-export default function Navbar({ ambient, activeTheme = 'light', activeSection = 'hero', onNavigate }) {
+export default function Navbar({ activeTheme = 'light', activeSection = 'hero', onNavigate }) {
   const { lang, setLang, t } = useLanguage();
   const { lockScroll, unlockScroll } = useScrollControl();
   const prefersReduced = useReducedMotion();
@@ -346,21 +346,6 @@ export default function Navbar({ ambient, activeTheme = 'light', activeSection =
                   RAKA<span className="text-[#D2FF00]">.</span> ALPIANSYAH
                 </a>
 
-                {!ambient.reduced && (
-                  <button
-                    type="button"
-                    aria-label={lang === 'id' ? 'Jeda animasi otomatis' : 'Pause automatic animations'}
-                    aria-pressed={ambient.paused}
-                    onClick={ambient.toggle}
-                    className="inline-flex h-11 min-w-11 items-center justify-center gap-2 text-xs font-mono text-[#D2FF00]"
-                  >
-                    {ambient.paused ? <Play weight="fill" size={17}/> : <Pause weight="fill" size={17}/>}
-                    <span className="hidden sm:inline">
-                      {ambient.paused ? (lang === 'id' ? 'Lanjutkan animasi' : 'Resume motion')
-                        : (lang === 'id' ? 'Jeda animasi' : 'Pause motion')}
-                    </span>
-                  </button>
-                )}
                 <button
                   ref={closeBtnRef}
                   type="button"

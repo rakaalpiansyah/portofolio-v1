@@ -53,7 +53,7 @@ function PortfolioShell() {
   const { lang, t } = useLanguage();
   const { lenisRef, scrollToTarget, scrollToTop, hasModalOpen } = useScrollControl();
   useDepth(wrapperRef);
-  const ambient = useAmbientMotion(wrapperRef, hasModalOpen);
+  const motionStopped = useAmbientMotion(wrapperRef, hasModalOpen);
 
   // Initialize Lenis smooth scroll synced to GSAP ScrollTrigger
   useEffect(() => {
@@ -195,7 +195,7 @@ function PortfolioShell() {
   return (
     <div
       ref={wrapperRef}
-      data-loops-paused={ambient.stopped || undefined}
+      data-loops-paused={motionStopped || undefined}
       className="relative min-h-screen w-full overflow-x-clip bg-[#F2F2EC] text-[#11120E]"
     >
       <div
@@ -213,18 +213,17 @@ function PortfolioShell() {
       <CustomCursor activeTheme={activeTheme} />
       <KineticThread wrapperRef={wrapperRef} activeTheme={activeTheme} lang={lang} />
       <Navbar
-        ambient={ambient}
         activeTheme={activeTheme}
         activeSection={activeSection}
         onNavigate={scrollToTarget}
       />
       <FloatingQuickPill topSentinelRef={topSentinelRef} />
-      {preloaderDone && <PortfolioPet stopped={ambient.stopped} hidden={hasModalOpen} />}
+      {preloaderDone && <PortfolioPet stopped={motionStopped} hidden={hasModalOpen} />}
 
       <main id="main-content" className="relative z-10 w-full">
         <div className="relative w-full">
           <Hero
-            playing={preloaderDone && !ambient.stopped && activeSection === 'hero'}
+            playing={preloaderDone && !motionStopped && activeSection === 'hero'}
             onNavigate={scrollToTarget}
             ready={preloaderDone}
           />
