@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowDown } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import useScrambleText from '../hooks/useScrambleText';
@@ -19,7 +19,7 @@ function ElasticHeadline({ text, className = '' }) {
     if (el.dataset.bouncing === '1') return;
     el.dataset.bouncing = '1';
 
-    const dir = Math.random() > 0.5 ? -1 : 1;
+    const dir = e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2 ? 1 : -1;
     gsap
       .timeline({
         onComplete: () => {
@@ -27,8 +27,8 @@ function ElasticHeadline({ text, className = '' }) {
           gsap.set(el, { clearProps: 'transform' });
         },
       })
-      .to(el, { y: dir * 22, scaleY: 1.16, duration: 0.16, ease: 'power2.out' })
-      .to(el, { y: 0, scaleY: 1, duration: 1.05, ease: 'elastic.out(1.1, 0.3)' });
+      .to(el, { y: dir * 12, scaleY: 1.1, duration: 0.16, ease: 'power2.out' })
+      .to(el, { y: 0, scaleY: 1, duration: 0.76, ease: 'elastic.out(1, 0.42)' });
   };
 
   return (
@@ -37,8 +37,8 @@ function ElasticHeadline({ text, className = '' }) {
         <React.Fragment key={wIdx}>
           <span className="inline-block whitespace-nowrap mr-[0.18em] last:mr-0">
             {word.split('').map((char, cIdx) => (
-              // Outer span carries the idle wave, inner span the hover bounce, so the two tweens never share a transform
-              <span key={cIdx} className="hero-wave-char inline-block will-change-transform">
+              // Entrance and pointer feedback use independent transforms.
+              <span key={cIdx} className="hero-wave-char inline-block will-change-transform" style={{ '--beat': (cIdx + wIdx * 4) * 0.068 + 's' }}>
                 <span
                   onMouseEnter={triggerElastic}
                   onPointerDown={triggerElastic}
@@ -56,11 +56,11 @@ function ElasticHeadline({ text, className = '' }) {
   );
 }
 
-export default function Hero({ onNavigate, ready = true }) {
+export default function Hero({ playing, onNavigate, ready = true }) {
   const heroRef = useRef(null);
   const scrimRef = useRef(null);
   const inkRef = useRef(null);
-  const visibleRef = useRef(true);
+
   const [stickyTop, setStickyTop] = useState(0);
 
   const { t } = useLanguage();
@@ -74,9 +74,15 @@ export default function Hero({ onNavigate, ready = true }) {
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  const leftStickerY = useTransform(scrollYProgress, [0, 1], [0, -48]);
+  const repelLeft = useSpring(0, { stiffness: 190, damping: 17 });
+  const repelRight = useSpring(0, { stiffness: 190, damping: 17 });
+  const pointerX = useSpring(0, { stiffness: 95, damping: 19 });
+  const pointerY = useSpring(0, { stiffness: 95, damping: 19 });
+  const leftStickerX = useTransform(() => -12 * pointerX.get() + repelLeft.get());
+  const rightStickerX = useTransform(() => 18 * pointerX.get() + repelRight.get());
+  const leftStickerY = useTransform(() => -48 * scrollYProgress.get() - 8 * pointerY.get());
   const leftStickerRot = useTransform(scrollYProgress, [0, 1], [-5, -11]);
-  const rightStickerY = useTransform(scrollYProgress, [0, 1], [0, -76]);
+  const rightStickerY = useTransform(() => -76 * scrollYProgress.get() + 12 * pointerY.get());
   const rightStickerRot = useTransform(scrollYProgress, [0, 1], [4, 10]);
   const mobileLeftStickerY = useTransform(scrollYProgress, [0, 1], [0, -14]);
   const mobileRightStickerY = useTransform(scrollYProgress, [0, 1], [0, -22]);
@@ -109,28 +115,14 @@ export default function Hero({ onNavigate, ready = true }) {
     };
   }, []);
 
-  useEffect(() => {
-    const hero = heroRef.current;
-    if (!hero || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        visibleRef.current = entries[0].isIntersecting;
-      },
-      { threshold: 0.05 }
-    );
-    obs.observe(hero);
-    return () => obs.disconnect();
-  }, []);
-
   // Rotating word ticker
   useEffect(() => {
-    if (prefersReduced || words.length < 2) return;
+    if (!playing || prefersReduced || words.length < 2) return;
     const id = setInterval(() => {
-      if (!visibleRef.current || document.hidden) return;
       setWordIdx((prev) => (prev + 1) % words.length);
-    }, 2200);
+    }, 3000);
     return () => clearInterval(id);
-  }, [prefersReduced, words.length]);
+  }, [playing, prefersReduced, words.length]);
 
   useEffect(() => {
     setWordIdx(0);
@@ -140,7 +132,7 @@ export default function Hero({ onNavigate, ready = true }) {
   useEffect(() => {
     const hero = heroRef.current;
     const canvas = inkRef.current;
-    if (!hero || !canvas) return;
+    if (!hero || !canvas || !playing) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -150,6 +142,7 @@ export default function Hero({ onNavigate, ready = true }) {
     let dpr = 1;
     const points = [];
     let lastTouchMs = -10000;
+    let lastFrame = 0;
     let animId = null;
     const startMs = performance.now();
 
@@ -183,8 +176,9 @@ export default function Hero({ onNavigate, ready = true }) {
 
     const frame = (now) => {
       animId = requestAnimationFrame(frame);
-      if (!visibleRef.current || document.hidden) return;
 
+      const elapsed = Math.min(50, now - lastFrame);
+      lastFrame = now;
       if (now - lastTouchMs > 1800) {
         const ts = (now - startMs) / 1000;
         const idleXRatio =
@@ -199,7 +193,7 @@ export default function Hero({ onNavigate, ready = true }) {
       }
 
       for (let i = points.length - 1; i >= 0; i--) {
-        points[i].life -= 0.024;
+        points[i].life -= elapsed * 0.00144;
         if (points[i].life <= 0) points.splice(i, 1);
       }
 
@@ -254,44 +248,66 @@ export default function Hero({ onNavigate, ready = true }) {
 
     return () => {
       if (animId) cancelAnimationFrame(animId);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (ro) ro.disconnect();
       hero.removeEventListener('pointermove', onPointerMove);
     };
-  }, []);
+  }, [playing]);
 
-  // Entrance, idle letter wave & curtain-parallax scrim on exit
-  useEffect(() => {
+  // Entrance and scroll use separate transform properties so a quick swipe can interrupt the intro.
+  React.useLayoutEffect(() => {
     if (!heroRef.current || !ready) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+    let removeReset;
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.hero-line-inner',
-        { yPercent: 108 },
-        { yPercent: 0, duration: 0.85, stagger: 0.08, ease: 'power4.out', clearProps: 'transform' }
-      );
+      const hero = heroRef.current;
+      const lines = gsap.utils.toArray('.hero-line-inner', hero);
+      const letters = gsap.utils.toArray('.hero-wave-char', hero);
+      const next = hero.nextElementSibling;
+      const intro = gsap.timeline({ defaults: { ease: 'power4.out' } });
+      intro
+        .fromTo(letters,
+          { y: i => letters[i].offsetHeight * 1.12, rotation: 8, transformOrigin: 'bottom left' },
+          { y: 0, rotation: 0, duration: 0.82, stagger: 0.026 })
+        .fromTo(lines.slice(1),
+          { yPercent: 112, skewY: 3 },
+          { yPercent: 0, skewY: 0, duration: 0.91, stagger: 0.115, clearProps: 'transform' }, 0.24)
+        .fromTo('.hero-bottom-item',
+          { y: 18, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.62, stagger: 0.055, clearProps: 'transform,opacity' }, 0.42);
 
-      gsap.fromTo(
-        '.hero-bottom-item',
-        { y: 14, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.55,
-          stagger: 0.05,
-          delay: 0.18,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-        }
-      );
-
-      gsap.to('.hero-wave-char', {
-        y: -7,
-        duration: 1.1,
-        ease: 'sine.inOut',
-        delay: 0.9,
-        stagger: { each: 0.07, repeat: -1, yoyo: true },
-      });
+      // Move the masks on scroll so hover and entrance transforms stay independent.
+      if (next) {
+        const setSkew = gsap.quickTo(hero.querySelector('h1'), 'skewX', { duration: 0.25, ease: 'power3.out' });
+        ScrollTrigger.create({
+          trigger: next, start: 'top bottom', end: 'top top',
+          onUpdate: self => setSkew(gsap.utils.clamp(-3, 3, self.getVelocity() / -700)),
+          onToggle: self => { if (!self.isActive) setSkew(0); },
+        });
+        const reset = () => setSkew(0);
+        ScrollTrigger.addEventListener('scrollEnd', reset);
+        removeReset = () => ScrollTrigger.removeEventListener('scrollEnd', reset);
+        // The name opens out from its centre as the next section covers the hero.
+        gsap.to(letters, {
+          x: (i) => (i - (letters.length - 1) / 2) * Math.min(hero.clientWidth * 0.008, 10),
+          yPercent: i => -12 - 4 * Math.abs(i - (letters.length - 1) / 2),
+          ease: 'power2.in',
+          scrollTrigger: {
+            trigger: next, start: 'top 98%', end: 'top 43%',
+            scrub: 0.18, invalidateOnRefresh: true,
+          },
+        });
+        gsap.to(lines.map(line => line.parentElement), {
+          xPercent: i => (i === 1 ? -1 : 1) * (hero.clientWidth < 768 ? 6 : 13),
+          stagger: 0.045, ease: 'power1.in',
+          scrollTrigger: {
+            trigger: next, start: 'top bottom', end: 'top 18%',
+            scrub: 0.24, invalidateOnRefresh: true,
+          },
+        });
+      }
 
       if (scrimRef.current) {
         const nextSection = heroRef.current.nextElementSibling;
@@ -320,6 +336,7 @@ export default function Hero({ onNavigate, ready = true }) {
     }, heroRef);
 
     return () => {
+      removeReset?.();
       ctx.revert();
     };
   }, [ready, t]);
@@ -336,10 +353,29 @@ export default function Hero({ onNavigate, ready = true }) {
   return (
     <section
       id="hero"
+      data-idle={playing || undefined}
       ref={heroRef}
+      onPointerMove={e => {
+        if (prefersReduced || e.pointerType !== 'mouse') return;
+        const repel = (x, y) => {
+          const dx = e.clientX - x;
+          const proximity = Math.max(0, 1 - Math.hypot(dx, e.clientY - y) / 185);
+          return -Math.tanh(dx / 42) * proximity * 32;
+        };
+        repelLeft.set(repel(innerWidth * 0.12, innerHeight * 0.23));
+        repelRight.set(repel(innerWidth * 0.88, innerHeight * 0.7));
+        pointerX.set(2 * e.clientX / window.innerWidth - 1);
+        pointerY.set(2 * e.clientY / window.innerHeight - 1);
+      }}
+      onPointerLeave={() => {
+        repelLeft.set(0);
+        repelRight.set(0);
+        pointerX.set(0);
+        pointerY.set(0);
+      }}
       data-canvas-theme="light"
       data-sticky-underlay="true"
-      style={{ top: `${stickyTop}px` }}
+      style={{ top: `${stickyTop}px`, visibility: ready || prefersReduced ? undefined : 'hidden' }}
       className="sticky motion-reduce:relative motion-reduce:!top-auto isolate z-10 min-h-[100dvh] w-full bg-[#F2F2EC] text-[#11120E] pt-20 md:pt-24 pb-4 sm:pb-5 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
     >
       <ContourField variant="stone" />
@@ -370,7 +406,7 @@ export default function Hero({ onNavigate, ready = true }) {
 
       <motion.div
         aria-hidden="true"
-        style={prefersReduced ? undefined : { y: leftStickerY, rotate: leftStickerRot }}
+        style={prefersReduced ? undefined : { x: leftStickerX, y: leftStickerY, rotate: leftStickerRot }}
         className="hidden md:flex pointer-events-none select-none absolute left-[4%] lg:left-[7%] top-[21%] z-20"
       >
         <span className="hx-sticker-hop dx-sticker-badge rounded-full bg-[#D2FF00] text-[#11120E] px-3.5 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
@@ -381,7 +417,7 @@ export default function Hero({ onNavigate, ready = true }) {
 
       <motion.div
         aria-hidden="true"
-        style={prefersReduced ? undefined : { y: rightStickerY, rotate: rightStickerRot }}
+        style={prefersReduced ? undefined : { x: rightStickerX, y: rightStickerY, rotate: rightStickerRot }}
         className="hidden md:flex pointer-events-none select-none absolute right-[4%] lg:right-[7%] top-[67%] z-20"
       >
         <span className="hx-sticker-hop hx-sticker-hop-alt dx-sticker-badge rounded-xl bg-white text-[#11120E] px-3.5 py-1.5 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em]">
@@ -402,7 +438,7 @@ export default function Hero({ onNavigate, ready = true }) {
             {scrambledRole}
           </span>
 
-          <h1
+          <h1 data-loop=""
             aria-label={`${t.hero.headlineLine1} ${t.hero.headlineLine2Left} ${activeWord} ${t.hero.headlineLine3}`}
             className="kx-display tracking-[-0.02em] text-[#11120E] text-center"
           >
@@ -423,10 +459,10 @@ export default function Hero({ onNavigate, ready = true }) {
                   <AnimatePresence initial={false} mode="popLayout">
                     <motion.span
                       key={activeWord}
-                      initial={prefersReduced ? false : { y: '100%', opacity: 0.45 }}
-                      animate={{ y: '0%', opacity: 1 }}
-                      exit={prefersReduced ? undefined : { y: '-100%', opacity: 0 }}
-                      transition={prefersReduced ? { duration: 0 } : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                      initial={prefersReduced ? false : { y: '105%', rotateX: -65, opacity: 0 }}
+                      animate={{ y: '0%', rotateX: 0, opacity: 1 }}
+                      exit={prefersReduced ? undefined : { y: '-105%', rotateX: 65, opacity: 0 }}
+                      transition={prefersReduced ? { duration: 0 } : { duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
                       className="col-start-1 row-start-1 inline-block whitespace-nowrap"
                     >
                       {activeWord}

@@ -30,7 +30,9 @@ function ScrollFannedCard({ card, index, progress, prefersReduced }) {
   return (
     <motion.span
       aria-hidden="true"
-      style={prefersReduced ? undefined : { x, y, rotate }}
+      data-loop=""
+      data-contact-photo=""
+      style={prefersReduced ? undefined : { x, y, rotate, '--phase': -index * 1.32 + 's' }}
       className={`pointer-events-none absolute w-[118px] sm:w-[154px] aspect-[4/3] ${card.pos}`}
     >
       <span
@@ -87,10 +89,10 @@ export default function Contact() {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.contact-line-inner',
-        { yPercent: 108 },
+        { yPercent: 108, skewY: 3 },
         {
-          yPercent: 0,
-          duration: 0.95,
+          yPercent: 0, skewY: 0,
+          duration: 0.84,
           stagger: 0.12,
           ease: 'power4.out',
           clearProps: 'transform',
@@ -114,7 +116,7 @@ export default function Contact() {
             trigger: section,
             start: 'top 88%',
             end: 'top 38%',
-            scrub: 0.45,
+            scrub: 0.24,
           },
         }
       );
@@ -450,7 +452,7 @@ export default function Contact() {
 
                 {/* Central Magnetic Olive / Acid-Lime Circular Disc CTA */}
                 <span
-                  ref={discRef}
+                  ref={discRef} data-loop=""
                   className="contact-disc-btn relative z-10 w-44 h-44 sm:w-52 sm:h-52 rounded-full bg-[#282B1E] text-[#D2FF00] border-2 border-[#D2FF00] group-hover:bg-[#D2FF00] group-hover:text-[#11120E] group-hover:border-[#282B1E] active:scale-[0.98] shadow-2xl transition-colors duration-300 flex flex-col items-center justify-center p-5"
                 >
                   <svg

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X, ArrowUpRight } from '@phosphor-icons/react';
+import { X, ArrowUpRight, Pause, Play } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import { useScrollControl } from '../context/ScrollControlContext';
 import { Z_INDEX } from '../constants/zIndex';
@@ -54,7 +54,7 @@ const MenuLocalClock = React.memo(function MenuLocalClock() {
   );
 });
 
-export default function Navbar({ activeTheme = 'light', activeSection = 'hero', onNavigate }) {
+export default function Navbar({ ambient, activeTheme = 'light', activeSection = 'hero', onNavigate }) {
   const { lang, setLang, t } = useLanguage();
   const { lockScroll, unlockScroll } = useScrollControl();
   const prefersReduced = useReducedMotion();
@@ -346,6 +346,21 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
                   RAKA<span className="text-[#D2FF00]">.</span> ALPIANSYAH
                 </a>
 
+                {!ambient.reduced && (
+                  <button
+                    type="button"
+                    aria-label={lang === 'id' ? 'Jeda animasi otomatis' : 'Pause automatic animations'}
+                    aria-pressed={ambient.paused}
+                    onClick={ambient.toggle}
+                    className="inline-flex h-11 min-w-11 items-center justify-center gap-2 text-xs font-mono text-[#D2FF00]"
+                  >
+                    {ambient.paused ? <Play weight="fill" size={17}/> : <Pause weight="fill" size={17}/>}
+                    <span className="hidden sm:inline">
+                      {ambient.paused ? (lang === 'id' ? 'Lanjutkan animasi' : 'Resume motion')
+                        : (lang === 'id' ? 'Jeda animasi' : 'Pause motion')}
+                    </span>
+                  </button>
+                )}
                 <button
                   ref={closeBtnRef}
                   type="button"
@@ -374,8 +389,10 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
                         href={item.href}
                         onClick={(e) => handleLinkClick(e, item.href)}
                         aria-current={isActiveRoute ? 'location' : undefined}
-                        initial={prefersReduced ? false : { opacity: 0, y: 36 }}
-                        animate={{ opacity: 1, y: 0 }}
+                        initial={prefersReduced ? false : {
+                          opacity: 0, y: 20, skewY: 2, clipPath: 'inset(0% 0% 100% 0%)',
+                        }}
+                        animate={{ opacity: 1, y: 0, skewY: 0, clipPath: 'inset(-10% -5% -10% -5%)' }}
                         exit={
                           prefersReduced
                             ? undefined
@@ -385,10 +402,9 @@ export default function Navbar({ activeTheme = 'light', activeSection = 'hero', 
                           prefersReduced
                             ? { duration: 0 }
                             : {
-                                type: 'spring',
-                                stiffness: 260,
-                                damping: 24,
-                                delay: 0.12 + idx * 0.045,
+                                duration: 0.53,
+                                ease: [0.16, 1, 0.3, 1],
+                                delay: 0.08 + idx * 0.052,
                               }
                         }
                         className="kx-menu-item group flex items-baseline gap-4 sm:gap-6 py-1.5 sm:py-2 border-b border-[#F2F2EC]/15 hover:border-[#D2FF00] transition-colors"

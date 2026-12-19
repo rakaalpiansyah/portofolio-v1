@@ -122,7 +122,7 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       if (!ctx) return;
 
       for (let i = inkPoints.length - 1; i >= 0; i--) {
-        inkPoints[i].life -= 0.028;
+        inkPoints[i].life -= 0.065;
         if (inkPoints[i].life <= 0) inkPoints.splice(i, 1);
       }
 
@@ -150,7 +150,7 @@ export default function CustomCursor({ activeTheme = 'light' }) {
           const p1x = !next ? curr.x : (curr.x + next.x) * 0.5;
           const p1y = !next ? curr.y : (curr.y + next.y) * 0.5;
 
-          const w = 17 * Math.pow(life, 1.35);
+          const w = 5 * Math.pow(life, 1.35);
           ctx.strokeStyle = '#11120E';
           ctx.lineWidth = w + Math.max(1.5, 3 * life);
           ctx.beginPath();
@@ -170,7 +170,7 @@ export default function CustomCursor({ activeTheme = 'light' }) {
         const p1x = !next ? curr.x : (curr.x + next.x) * 0.5;
         const p1y = !next ? curr.y : (curr.y + next.y) * 0.5;
 
-        const w = (isAccent ? 15 : 17) * Math.pow(life, 1.35);
+        const w = (isAccent ? 4 : 5) * Math.pow(life, 1.35);
         ctx.strokeStyle = isAccent ? '#11120E' : '#D2FF00';
         ctx.lineWidth = w;
         ctx.beginPath();
@@ -227,7 +227,9 @@ export default function CustomCursor({ activeTheme = 'light' }) {
       }
 
       const lastPt = inkPoints[inkPoints.length - 1];
-      if (!lastPt || Math.hypot(mouseX - lastPt.x, mouseY - lastPt.y) > 3) {
+      const distance = lastPt ? Math.hypot(mouseX - lastPt.x, mouseY - lastPt.y) : Infinity;
+      if (distance > 100) inkPoints.length = 0;
+      if (distance > 3) {
         inkPoints.push({ x: mouseX, y: mouseY, life: 1 });
         if (inkPoints.length > 34) inkPoints.shift();
       }

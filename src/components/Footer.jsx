@@ -52,16 +52,16 @@ export default function Footer({ onNavigate, onScrollTop }) {
       if (ticketRef.current) {
         gsap.fromTo(
           ticketRef.current,
-          { y: 56, scale: 0.945 },
+          { y: 68, scale: 0.91, rotateX: 7, transformPerspective: 1100 },
           {
-            y: 0,
+            y: 0, rotateX: 0,
             scale: 1,
             ease: 'power2.out',
             scrollTrigger: {
               trigger: footer,
               start: 'top 94%',
               end: 'top 16%',
-              scrub: 0.55,
+              scrub: 0.28,
             },
           }
         );
@@ -70,7 +70,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
       gsap.utils.toArray('.footer-wordmark-inner', footer).forEach((el, idx) => {
         gsap.fromTo(
           el,
-          { xPercent: idx === 0 ? -9 : 9 },
+          { xPercent: idx === 0 ? -16 : 16 },
           {
             xPercent: 0,
             ease: 'power2.out',
@@ -78,7 +78,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
               trigger: footer,
               start: 'top bottom',
               end: 'bottom bottom',
-              scrub: 0.6,
+              scrub: 0.32,
             },
           }
         );
@@ -270,7 +270,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
             <div className="footer-col relative z-10 col-span-2 order-5 lg:col-span-6 lg:order-4 flex flex-col items-center justify-center gap-2 text-center my-auto py-2">
               <div className="relative flex items-center justify-center w-full min-h-[156px] sm:min-h-[220px] lg:min-h-[268px] py-2">
                 <div
-                  className="footer-wordmark-wrap absolute -inset-x-6 sm:-inset-x-10 lg:-inset-x-20 inset-y-0 z-0 flex flex-col items-center justify-center select-none pointer-events-none"
+                  data-loop="" className="footer-wordmark-wrap absolute -inset-x-6 sm:-inset-x-10 lg:-inset-x-20 inset-y-0 z-0 flex flex-col items-center justify-center select-none pointer-events-none"
                   aria-hidden="true"
                 >
                   <span className="footer-wordmark-inner kx-display kx-wordmark-tint block text-[7rem] sm:text-[10rem] lg:text-[12rem] xl:text-[14rem] leading-[0.78] tracking-[-0.02em] whitespace-nowrap will-change-transform">
@@ -281,7 +281,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
                   </span>
                 </div>
 
-                <div className="relative z-10 w-28 h-28 sm:w-40 sm:h-44 lg:w-48 lg:h-56 rounded-[999px] overflow-hidden border-2 border-[#D2FF00] bg-[#161812] shadow-[0_16px_42px_rgba(0,0,0,0.65)] shrink-0">
+                <div data-depth="10" className="relative z-10 w-28 h-28 sm:w-40 sm:h-44 lg:w-48 lg:h-56 rounded-[999px] overflow-hidden border-2 border-[#D2FF00] bg-[#161812] shadow-[0_16px_42px_rgba(0,0,0,0.65)] shrink-0">
                   <img
                     src="./raka-portrait.webp"
                     alt="Raka Alpiansyah, Software & AI Engineer"

@@ -1,3 +1,6 @@
+import useDepth from './hooks/useDepth';
+import useAmbientMotion from './hooks/useAmbientMotion';
+import './ambient.css';
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -7,6 +10,7 @@ import CustomCursor from './components/CustomCursor';
 import KineticThread from './components/KineticThread';
 import Navbar from './components/Navbar';
 import FloatingQuickPill from './components/FloatingQuickPill';
+import PortfolioPet from './components/PortfolioPet';
 import CaseStudyDrawer from './components/CaseStudyDrawer';
 import Hero from './components/Hero';
 import About from './components/About';
@@ -47,7 +51,9 @@ function PortfolioShell() {
     }
   });
   const { lang, t } = useLanguage();
-  const { lenisRef, scrollToTarget, scrollToTop } = useScrollControl();
+  const { lenisRef, scrollToTarget, scrollToTop, hasModalOpen } = useScrollControl();
+  useDepth(wrapperRef);
+  const ambient = useAmbientMotion(wrapperRef, hasModalOpen);
 
   // Initialize Lenis smooth scroll synced to GSAP ScrollTrigger
   useEffect(() => {
@@ -157,19 +163,24 @@ function PortfolioShell() {
     ScrollTrigger.addEventListener('refresh', scheduleSync);
     ScrollTrigger.addEventListener('scrollEnd', scheduleSync);
 
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
+    // The webfont stylesheet can arrive after fonts.ready and change a pinned track's height.
+    let refreshTimer;
+    let disposed = false;
+    const scheduleRefresh = () => {
+      if (disposed) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
         ScrollTrigger.refresh();
         scheduleSync();
-      });
-    }
-
-    const refreshTimer = setTimeout(() => {
-      ScrollTrigger.refresh();
-      scheduleSync();
-    }, 160);
+      }, 100);
+    };
+    document.fonts?.addEventListener('loadingdone', scheduleRefresh);
+    document.fonts?.ready.then(scheduleRefresh);
+    scheduleRefresh();
 
     return () => {
+      disposed = true;
+      document.fonts?.removeEventListener('loadingdone', scheduleRefresh);
       clearTimeout(refreshTimer);
       if (rafId) cancelAnimationFrame(rafId);
       syncThemeFnRef.current = null;
@@ -184,6 +195,7 @@ function PortfolioShell() {
   return (
     <div
       ref={wrapperRef}
+      data-loops-paused={ambient.stopped || undefined}
       className="relative min-h-screen w-full overflow-x-clip bg-[#F2F2EC] text-[#11120E]"
     >
       <div
@@ -201,15 +213,21 @@ function PortfolioShell() {
       <CustomCursor activeTheme={activeTheme} />
       <KineticThread wrapperRef={wrapperRef} activeTheme={activeTheme} lang={lang} />
       <Navbar
+        ambient={ambient}
         activeTheme={activeTheme}
         activeSection={activeSection}
         onNavigate={scrollToTarget}
       />
       <FloatingQuickPill topSentinelRef={topSentinelRef} />
+      {preloaderDone && <PortfolioPet stopped={ambient.stopped} hidden={hasModalOpen} />}
 
       <main id="main-content" className="relative z-10 w-full">
         <div className="relative w-full">
-          <Hero onNavigate={scrollToTarget} ready={preloaderDone} />
+          <Hero
+            playing={preloaderDone && !ambient.stopped && activeSection === 'hero'}
+            onNavigate={scrollToTarget}
+            ready={preloaderDone}
+          />
           <About />
         </div>
         <CurvedTransition fromColor="#282B1E" toColor="#F2F2EC" />

@@ -104,7 +104,7 @@ export default function Process() {
           if (card) {
             gsap.fromTo(
               card,
-              { y: 40, scale: 0.96, opacity: 0.25 },
+              { y: 40, scale: 0.96, opacity: 0.73 },
               {
                 y: 0,
                 scale: 1,
@@ -138,37 +138,16 @@ export default function Process() {
             return;
           }
 
-          gsap.set(imgEl, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.15 });
           if (!card) return;
-
-          const proxy = { p: 0 };
-          const applyWipe = (p) => {
-            const insetTop = ((1 - p) * 100).toFixed(2);
-            imgEl.style.clipPath = `inset(${insetTop}% 0% 0% 0%)`;
-          };
-
-          gsap.to(proxy, {
-            p: 1,
-            ease: 'none',
-            onUpdate: () => applyWipe(proxy.p),
-            scrollTrigger: {
-              trigger: card,
-              start: 'top 80%',
-              end: 'top 30%',
-              scrub: 0.45,
-            },
-          });
-
-          gsap.to(imgEl, {
-            scale: 1,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: card,
-              start: 'top 80%',
-              end: 'top 30%',
-              scrub: 0.45,
-            },
-          });
+          gsap.fromTo(imgEl,
+            { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.16 },
+            {
+              clipPath: 'inset(0% 0% 0% 0%)', scale: 1, ease: 'power2.inOut',
+              scrollTrigger: {
+                trigger: card, start: 'top 81%', end: 'top 32%', scrub: 0.25,
+              },
+            }
+          );
         });
 
         return () => {
@@ -187,7 +166,7 @@ export default function Process() {
           if (!card) return;
           gsap.fromTo(
             card,
-            { y: 30, scale: 0.965, opacity: 0.25 },
+            { y: 30, scale: 0.965, opacity: 0.73 },
             {
               y: 0,
               scale: 1,
@@ -197,7 +176,7 @@ export default function Process() {
                 trigger: card,
                 start: 'top 95%',
                 end: 'top 66%',
-                scrub: 0.35,
+                scrub: 0.18,
               },
             }
           );
@@ -230,7 +209,7 @@ export default function Process() {
         if (lenisRef?.current) {
           lenisRef.current.scrollTo(card, { offset: -120, duration: 0.8 });
         } else {
-          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.scrollIntoView({ behavior: prefersReduced ? 'instant' : 'smooth', block: 'center' });
         }
       }
     }
@@ -303,6 +282,10 @@ export default function Process() {
                 />
               ))}
 
+              <svg key={activeStep} data-loop="" className="process-circuit" viewBox="0 0 144 36" aria-hidden="true">
+                <path d={['M8 18H45L57 6H88L100 18H136','M8 18H42L52 8H92L102 18H136 M42 18L52 28H92L102 18','M8 18H62L72 8L82 18H136 M62 18L72 28L82 18','M8 18H54L64 8H84L94 18H136'][activeStep]} />
+                {[8, 136].map(x => <circle key={x} cx={x} cy="18" r="3" />)}
+              </svg>
               {/* Scrim */}
               <div className="absolute inset-0 bg-gradient-to-t from-[#11120E] via-[#11120E]/25 to-[#11120E]/65 z-10 pointer-events-none" />
 
@@ -317,10 +300,11 @@ export default function Process() {
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2" aria-hidden="true">
+                <div data-loop="" className="process-meter grid grid-cols-4 gap-2" aria-hidden="true">
                   {steps.map((s, idx) => (
                     <span
                       key={s.num}
+                      data-current={idx === activeStep || undefined}
                       className={`h-1 rounded-full transition-colors duration-300 ${
                         idx <= activeStep ? 'bg-[#D2FF00]' : 'bg-[#F2F2EC]/25'
                       }`}
@@ -337,7 +321,7 @@ export default function Process() {
               className="hidden sm:block absolute left-0 top-2 bottom-2 w-0.5 bg-[#282B1E]/15 rounded-full overflow-hidden"
               aria-hidden="true"
             >
-              <div ref={spineRef} className="w-full h-full bg-[#282B1E] origin-top" />
+              <div ref={spineRef} data-loop="" data-flow-line="" className="w-full h-full bg-[#282B1E] origin-top" />
             </div>
 
             <ol className="space-y-5">
@@ -401,7 +385,7 @@ export default function Process() {
                         }`}
                       >
                         <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
+                          data-loop="" data-pulse={isActive || undefined} className={`w-2 h-2 rounded-full shrink-0 ${
                             isActive ? 'bg-[#D2FF00]' : 'bg-[#282B1E]'
                           }`}
                           aria-hidden="true"

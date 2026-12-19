@@ -8,6 +8,7 @@ import { useScrollControl } from '../context/ScrollControlContext';
 import { STATIC_PROJECT_META } from '../data/projectsMeta';
 import ContourField from './ContourField';
 import ProjectVisual from './ProjectVisual';
+import ProjectLoop from './ProjectLoop';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -141,6 +142,46 @@ export default function Projects() {
     return () => ctx.revert();
   }, []);
 
+  useEffect(() => {
+    if (prefersReduced) return;
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 1024px) and (hover: hover) and (pointer: fine)', () => {
+      const controller = new AbortController();
+      const options = { signal: controller.signal };
+      sectionRef.current.querySelectorAll('[data-cursor="VIEW"]').forEach(button => {
+        // Move the inner image only. The deck and its mask keep their own scroll transforms.
+        const img = button.querySelector('img');
+        if (!img) return;
+        const moveX = gsap.quickTo(img, 'xPercent', { duration: 0.48, ease: 'power3.out' });
+        const moveY = gsap.quickTo(img, 'yPercent', { duration: 0.48, ease: 'power3.out' });
+        const zoomX = gsap.quickTo(img, 'scaleX', { duration: 0.48, ease: 'power3.out' });
+        const zoomY = gsap.quickTo(img, 'scaleY', { duration: 0.48, ease: 'power3.out' });
+        const zoom = value => {
+          zoomX(value);
+          zoomY(value);
+        };
+        const reset = () => {
+          moveX(0);
+          moveY(0);
+          zoom(1);
+        };
+        button.addEventListener('pointermove', e => {
+          if (e.pointerType !== 'mouse') return;
+          const rect = button.getBoundingClientRect();
+          moveX((0.5 - (e.clientX - rect.left) / rect.width) * 7);
+          moveY((0.5 - (e.clientY - rect.top) / rect.height) * 7);
+          zoom(1.09);
+        }, options);
+        button.addEventListener('pointerleave', reset, options);
+        button.addEventListener('pointercancel', reset, options);
+        button.addEventListener('focus', () => { if (button.matches(':focus-visible')) zoom(1.05); }, options);
+        button.addEventListener('blur', reset, options);
+      });
+      return () => controller.abort();
+    });
+    return () => mm.revert();
+  }, [prefersReduced]);
+
   // Desktop 3D Deck / Mobile Sticky Stack triggers
   useEffect(() => {
     const section = sectionRef.current;
@@ -157,7 +198,8 @@ export default function Projects() {
 
         cards.forEach((el, idx) => {
           gsap.set(el, {
-            xPercent: idx === 0 ? 0 : 104,
+            xPercent: idx === 0 ? 0 : 16,
+            clipPath: idx === 0 ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 0% 100%)',
             y: idx === 0 ? 0 : 12,
             scale: idx === 0 ? 1 : 0.94,
             opacity: idx === 0 ? 1 : 0,
@@ -171,20 +213,19 @@ export default function Projects() {
             start: 'top top',
             end: '+=2100',
             pin: true,
-            scrub: 0.3,
+            scrub: 0.22,
             anticipatePin: 1,
             fastScrollEnd: true,
             invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              if (progressBarRef.current) {
-                progressBarRef.current.style.transform = `scaleX(${Math.max(0.06, self.progress)})`;
-              }
-              const nextActive = Math.min(
-                count - 1,
-                Math.max(0, Math.round(self.progress * (count - 1)))
-              );
-              setActiveIndex((prev) => (prev === nextActive ? prev : nextActive));
-            },
+          },
+          // Bind controls to the rendered frame, including the final scrub after a fast scroll.
+          onUpdate() {
+            const progress = this.progress();
+            if (progressBarRef.current) {
+              progressBarRef.current.style.transform = `scaleX(${Math.max(0.06, progress)})`;
+            }
+            const active = Math.round(progress * (count - 1));
+            setActiveIndex(prev => prev === active ? prev : active);
           },
         });
 
@@ -207,13 +248,22 @@ export default function Projects() {
             cards[i],
             {
               xPercent: 0,
+              clipPath: 'inset(0% 0% 0% 0%)',
               y: 0,
               scale: 1,
               duration: 1,
-              ease: 'power2.out',
+              ease: 'power2.inOut',
             },
             stepOffset
           );
+
+          const media = cards[i].querySelector('.kx-notched-media');
+          const details = cards[i].querySelectorAll('article > div:last-child > div');
+          master
+            .fromTo(media, { scale: 1.17, xPercent: -5 },
+              { scale: 1, xPercent: 0, duration: 0.92, ease: 'power2.out' }, stepOffset + 0.08)
+            .fromTo(details, { y: 24, opacity: 0 },
+              { y: 0, opacity: 1, duration: 0.44, stagger: 0.08, ease: 'power2.out' }, stepOffset + 0.46);
 
           master.to(
             cards[i - 1],
@@ -223,7 +273,7 @@ export default function Projects() {
               scale: 0.94,
               opacity: 0.5,
               duration: 1,
-              ease: 'power2.out',
+              ease: 'power2.inOut',
             },
             stepOffset
           );
@@ -246,7 +296,7 @@ export default function Projects() {
 
         return () => {
           deckTriggerRef.current = null;
-          gsap.set(cards, { clearProps: 'transform,opacity' });
+          gsap.set(cards, { clearProps: 'transform,opacity,clipPath' });
         };
       });
 
@@ -264,6 +314,20 @@ export default function Projects() {
           });
 
           const card = cards[idx];
+          const media = card?.querySelector('.kx-notched-media');
+          if (media) {
+            const img = media.querySelector('img');
+            if (img) {
+              gsap.fromTo(img, { scale: 1.12, yPercent: -5 }, {
+                scale: 1, yPercent: 0, ease: 'power1.out',
+                scrollTrigger: { trigger: wrap, start: 'top bottom', end: 'top 8%', scrub: 0.2 },
+              });
+            }
+            gsap.fromTo(media, { scale: 1.13, clipPath: 'inset(0% 0% 30% 0%)' }, {
+              scale: 1, clipPath: 'inset(0% 0% 0% 0%)', ease: 'power2.out',
+              scrollTrigger: { trigger: wrap, start: 'top 96%', end: 'top 48%', scrub: 0.18 },
+            });
+          }
           const nextWrap = wraps[idx + 1];
           if (!card || !nextWrap) return;
 
@@ -285,7 +349,7 @@ export default function Projects() {
         });
 
         return () => {
-          gsap.set(cards, { clearProps: 'transform,opacity' });
+          gsap.set(cards, { clearProps: 'transform,opacity,clipPath' });
         };
       });
 
@@ -301,7 +365,7 @@ export default function Projects() {
 
   const inspectShortLabel = t.projects.inspectShort || (lang === 'id' ? 'Detail' : 'Inspect');
 
-  const renderDeckCardContent = (proj, idx, extraShadow = '') => (
+  const renderDeckCardContent = (proj, idx, extraShadow = '', playing = false) => (
     <article
       className={`ln-hall-card group relative w-full h-full rounded-[24px] lg:rounded-[30px] bg-[#161812] border border-[#2D3024] hover:border-[#D2FF00]/60 transition-colors duration-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12 ${extraShadow}`}
     >
@@ -314,9 +378,10 @@ export default function Projects() {
           className="block w-full h-full text-left focus-visible:outline-none cursor-pointer"
         >
           <div className="kx-notched-media relative aspect-[16/10] lg:aspect-auto lg:h-full w-full max-h-[210px] lg:max-h-none overflow-hidden pointer-events-none">
-            <ProjectVisual project={proj} />
+            <ProjectVisual project={proj} hoverStyle="tracked" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#11120E]/80 via-transparent to-[#11120E]/20 pointer-events-none" />
           </div>
+          {playing && !prefersReduced && <ProjectLoop id={proj.id} lang={lang} />}
         </button>
 
         <div className="absolute bottom-1 left-4 flex items-center gap-2 pointer-events-none">
@@ -579,7 +644,8 @@ export default function Projects() {
                       {renderDeckCardContent(
                         proj,
                         idx,
-                        'shadow-[0_24px_64px_rgba(0,0,0,0.65)]'
+                        'shadow-[0_24px_64px_rgba(0,0,0,0.65)]',
+                        idx === activeIndex
                       )}
                     </div>
                   ))}
@@ -618,7 +684,8 @@ export default function Projects() {
                       {renderDeckCardContent(
                         proj,
                         idx,
-                        'shadow-[0_-18px_36px_-10px_rgba(0,0,0,0.85)]'
+                        'shadow-[0_-18px_36px_-10px_rgba(0,0,0,0.85)]',
+                        idx === activeMobileIdx
                       )}
                     </div>
                   </div>

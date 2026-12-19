@@ -180,34 +180,27 @@ export default function StickyCollage() {
               trigger: el,
               start: 'top 96%',
               end: 'bottom top',
-              scrub: 0.65,
+              scrub: isMobile ? 0.18 : 0.34,
             },
           });
 
           cardTl
             .fromTo(
               el,
-              { y: fromY + 40, scale: 0.86, opacity: 0.2, rotate: rotDeg * 2.2 },
+              { y: fromY + 40, scale: 0.91, opacity: 0.45, rotate: rotDeg * 2.2 },
               { y: 0, scale: 1, opacity: 1, rotate: rotDeg, duration: 0.42, ease: 'power2.out' }
             )
             .to(el, { y: toY, rotate: rotDeg * -0.4, duration: 0.58, ease: 'none' });
 
           const imgEl = imgRefs.current[idx];
           if (imgEl) {
-            gsap.fromTo(
-              imgEl,
-              { yPercent: -6 },
-              {
-                yPercent: 6,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: el,
-                  start: 'top bottom',
-                  end: 'bottom top',
-                  scrub: 0.65,
-                },
-              }
-            );
+            // The image opens inside its moving frame, then travels more slowly than the frame.
+            const startMask = idx % 2 ? 'inset(0% 0% 92% 0%)' : 'inset(92% 0% 0% 0%)';
+            cardTl
+              .fromTo(imgEl, { clipPath: startMask },
+                { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.32, ease: 'power2.out' }, 0)
+              .fromTo(imgEl, { yPercent: -5, scale: 1.24 },
+                { yPercent: 5, scale: 1.12, duration: 1, ease: 'none' }, 0);
           }
         });
       }, wrap);
@@ -274,7 +267,8 @@ export default function StickyCollage() {
               style={{ transform: `rotate(${plate.rot})` }}
               className={`w-full mx-auto md:mx-0 ${plate.aspect} ${plate.align} will-change-transform`}
             >
-              <div className="bg-white p-2 sm:p-2.5 rounded-2xl border-[2.5px] border-[#11120E] shadow-[6px_6px_0_0_#11120E]">
+              <div data-depth="8" data-loop="" style={{ '--phase': -idx * 1.17 + 's' }}
+                className="floating-photo bg-white p-2 sm:p-2.5 rounded-2xl border-[2.5px] border-[#11120E] shadow-[6px_6px_0_0_#11120E]">
                 <div className={`relative w-full ${plate.frameAspect} rounded-xl overflow-hidden bg-[#161812] border border-[#11120E]/20`}>
                   <img
                     ref={(el) => {

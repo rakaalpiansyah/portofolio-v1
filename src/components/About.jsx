@@ -180,26 +180,11 @@ export default function About() {
         const finalVal = el.getAttribute('data-cred-value') || el.textContent || '';
         const match = finalVal.match(/^(\d+)(.*)$/);
         if (match) {
-          const targetNum = parseInt(match[1], 10);
-          const padLen = match[1].length;
-          const suffix = match[2] || '';
-          const proxy = { v: 0 };
-          gsap.to(proxy, {
-            v: targetNum,
-            duration: 0.95,
-            delay: idx * 0.08,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: '.about-cred-grid',
-              start: 'top 86%',
-              once: true,
-            },
-            onUpdate: () => {
-              el.textContent = String(Math.round(proxy.v)).padStart(padLen, '0') + suffix;
-            },
-            onComplete: () => {
-              el.textContent = finalVal;
-            },
+          const digits = el.querySelectorAll('[data-reel]');
+          gsap.fromTo(digits, { yPercent: 0 }, {
+            yPercent: -90, stagger: 0.095, duration: 1.14, delay: idx * 0.07,
+            ease: 'power3.inOut',
+            scrollTrigger: { trigger: el, start: 'top 90%', once: true },
           });
         } else {
           const proxy = { p: 0 };
@@ -245,16 +230,17 @@ export default function About() {
 
       gsap.fromTo(
         words,
-        { opacity: 0.22 },
+        { opacity: 0.64 },
         {
           opacity: 1,
+          keyframes: [{ color: '#D2FF00' }, { color: '#B6BAAB' }],
           stagger: 0.05,
           ease: 'none',
           scrollTrigger: {
             trigger: '.about-bio-grid',
             start: 'top 84%',
-            end: 'bottom 48%',
-            scrub: 0.35,
+            end: 'bottom 70%',
+            scrub: 0.2,
           },
         }
       );
@@ -432,13 +418,27 @@ export default function About() {
             <div key={cred.label} className="about-cred-item relative pt-4">
               <span
                 aria-hidden="true"
-                className="about-cred-rule pointer-events-none absolute inset-x-0 top-0 h-px bg-[#F2F2EC]/25 origin-left"
+                data-loop="" className="about-cred-rule pointer-events-none absolute inset-x-0 top-0 h-px bg-[#F2F2EC]/25 origin-left"
               />
               <div
                 data-cred-value={cred.value}
-                className="about-cred-value kx-display text-[clamp(2.6rem,4.5vw,4.5rem)] leading-[0.85] text-[#D2FF00] mb-2 tabular-nums"
+                className="relative about-cred-value kx-display text-[clamp(2.6rem,4.5vw,4.5rem)] leading-[0.85] text-[#D2FF00] mb-2 tabular-nums"
               >
-                {cred.value}
+                {/^\d/.test(cred.value) && !prefersReduced ? (
+                  <>
+                    <span className="invisible" aria-hidden="true">{cred.value}</span>
+                    <span className="sr-only">{cred.value}</span>
+                    <span aria-hidden="true" className="reel-window">
+                      {Array.from(cred.value).map((char, i) => /\d/.test(char) ? (
+                        <span className="digit-window" key={i}>
+                          <span data-reel="">{Array.from({length:10}, (_, j) => (
+                            <span key={j}>{(Number(char) + j + 1) % 10}</span>
+                          ))}</span>
+                        </span>
+                      ) : char)}
+                    </span>
+                  </>
+                ) : cred.value}
               </div>
               <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#F2F2EC]">
                 {cred.label}
@@ -462,7 +462,7 @@ export default function About() {
           {/* Right 5 Columns: Dark Verified Identity & Channels Box */}
           <div ref={identityWrapRef} className="lg:col-span-5 will-change-transform">
             <motion.div
-              whileHover={prefersReduced ? undefined : { rotate: 0 }}
+              data-depth="5"
               transition={
                 prefersReduced
                   ? { duration: 0 }

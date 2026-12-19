@@ -183,7 +183,7 @@ export function ScrollControlProvider({ children }) {
         lenisRef.current.resize();
         lenisRef.current.scrollTo(targetY, { duration: 1.0, force: true });
       } else {
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
+        window.scrollTo({ top: targetY, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       }
     },
     [clearCanvasTouchLocks]
@@ -199,7 +199,7 @@ export function ScrollControlProvider({ children }) {
       lenisRef.current.start();
       lenisRef.current.scrollTo(0, { duration: 1.1, force: true });
     } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   }, [clearCanvasTouchLocks]);
 

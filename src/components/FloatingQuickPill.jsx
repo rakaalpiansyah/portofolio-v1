@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion, useSpring } from 'framer-motion';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import { useScrollControl } from '../context/ScrollControlContext';
@@ -9,6 +9,13 @@ export default function FloatingQuickPill({ topSentinelRef }) {
   const { t } = useLanguage();
   const { hasModalOpen, scrollToTarget } = useScrollControl();
   const prefersReduced = Boolean(useReducedMotion());
+
+  const pullX = useSpring(0, { stiffness: 270, damping: 21 });
+  const pullY = useSpring(0, { stiffness: 270, damping: 21 });
+  const release = () => {
+    pullX.set(0);
+    pullY.set(0);
+  };
 
   const [isAtTop, setIsAtTop] = useState(true);
   const [inBottomZone, setInBottomZone] = useState(false);
@@ -89,6 +96,8 @@ export default function FloatingQuickPill({ topSentinelRef }) {
         {/* Desktop Top-of-Page & Hover Fanning Polaroids (Decathlon .c-header_button mechanic) */}
         <div
           aria-hidden="true"
+          data-loop=""
+          data-fan={fanPolaroids && !hideCompletely ? 'open' : 'closed'}
           className="hidden md:block pointer-events-none relative w-52 h-24 mb-1"
         >
           <motion.div
@@ -159,7 +168,19 @@ export default function FloatingQuickPill({ topSentinelRef }) {
           </motion.span>
         </div>
 
-        <a
+        <motion.a
+          style={prefersReduced ? undefined : {
+            x: pullX, y: pullY, transitionProperty: 'box-shadow, background-color, color',
+          }}
+          onPointerMove={e => {
+            if (prefersReduced || e.pointerType !== 'mouse') return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            pullX.set((e.clientX - rect.left - rect.width / 2) * 0.085);
+            pullY.set((e.clientY - rect.top - rect.height / 2) * 0.15);
+          }}
+          onPointerLeave={release}
+          onPointerCancel={release}
+          whileTap={prefersReduced ? undefined : { scale: 0.96 }}
           href="#projects"
           onClick={handleClick}
           data-cursor="WORK"
@@ -167,7 +188,7 @@ export default function FloatingQuickPill({ topSentinelRef }) {
         >
           <span>{t.quickPill.cta}</span>
           <ArrowUpRight weight="bold" className="w-4 h-4 shrink-0" aria-hidden="true" />
-        </a>
+        </motion.a>
       </div>
     </div>
   );

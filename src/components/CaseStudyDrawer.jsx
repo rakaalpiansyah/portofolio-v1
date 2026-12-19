@@ -124,9 +124,15 @@ export default function CaseStudyDrawer() {
         scrollerRef.current.scrollTop = 0;
       }
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        gsap.fromTo(
+        const reveal = gsap.timeline();
+        const image = dialog.querySelector('.drawer-stagger img');
+        if (image) {
+          reveal.fromTo(image, { scale: 1.14, clipPath: 'inset(0% 0% 100% 0%)' },
+            { scale: 1, clipPath: 'inset(0% 0% 0% 0%)', duration: 0.6, ease: 'power3.out' }, 0.12);
+        }
+        reveal.fromTo(
           dialog.querySelectorAll('.drawer-stagger'),
-          { y: 14, opacity: 0 },
+          { y: 22, opacity: 0 },
           {
             y: 0,
             opacity: 1,
@@ -135,8 +141,9 @@ export default function CaseStudyDrawer() {
             delay: 0.08,
             ease: 'power3.out',
             clearProps: 'transform,opacity',
-          }
+          }, 0
         );
+        return () => reveal.revert();
       }
     } else if (dialog.open) {
       dialog.close();

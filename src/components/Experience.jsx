@@ -158,6 +158,15 @@ export default function Experience() {
       );
 
       if (marqueeWrapRef.current && marqueeRow1DriftRef.current && marqueeRow2DriftRef.current) {
+        // Adjust playback rate without restarting either CSS loop or losing its phase.
+        const tracks = marqueeWrapRef.current.querySelectorAll('.kx-marquee-track, .kx-marquee-track-reverse');
+        const loops = Array.from(tracks).flatMap(track => track.getAnimations());
+        const speed = { rate: 1 };
+        const easeRate = gsap.quickTo(speed, 'rate', {
+          duration: 0.46,
+          ease: 'power3.out',
+          onUpdate: () => loops.forEach(loop => loop.updatePlaybackRate(speed.rate)),
+        });
         const skewTo = marqueeSkewRef.current
           ? gsap.quickTo(marqueeSkewRef.current, 'skewX', { duration: 0.35, ease: 'power3.out' })
           : null;
@@ -172,14 +181,16 @@ export default function Experience() {
               trigger: marqueeWrapRef.current,
               start: 'top bottom',
               end: 'bottom top',
-              scrub: 0.8,
+              scrub: 0.32,
               onUpdate: (self) => {
+                easeRate(1 + Math.min(1.75, Math.abs(self.getVelocity()) / 1350));
                 if (skewTo) {
                   const clampedSkew = Math.max(-2.4, Math.min(2.4, self.getVelocity() * -0.0016));
                   skewTo(clampedSkew);
                 }
               },
               onScrubComplete: () => {
+                easeRate(1);
                 if (skewTo) skewTo(0);
               },
             },
@@ -196,7 +207,7 @@ export default function Experience() {
               trigger: marqueeWrapRef.current,
               start: 'top bottom',
               end: 'bottom top',
-              scrub: 0.8,
+              scrub: 0.32,
             },
           }
         );
@@ -219,6 +230,8 @@ export default function Experience() {
 
     return () => {
       if (marqueeObserver) marqueeObserver.disconnect();
+      marqueeWrapRef.current?.querySelectorAll('.kx-marquee-track, .kx-marquee-track-reverse')
+        .forEach(track => track.getAnimations().forEach(loop => loop.updatePlaybackRate(1)));
       if (marqueeSkewRef.current) gsap.set(marqueeSkewRef.current, { clearProps: 'transform' });
       ctx.revert();
     };
@@ -251,24 +264,35 @@ export default function Experience() {
           });
         }
 
+        const floatCards = gsap.utils.toArray('.exp-float-card', trackEl);
+        const scaleCards = floatCards.map(card => gsap.quickSetter(card, 'scale'));
+        let offsets = [];
+        const measure = () => {
+          const center = viewportEl.clientWidth / 2;
+          offsets = floatCards.map(card => card.offsetLeft - trackEl.offsetLeft + card.offsetWidth / 2 - center);
+        };
+        measure();
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: wrap,
             start: 'top top',
             end: () => `+=${Math.max(380, getDistance())}`,
             pin: true,
-            scrub: 0.85,
+            scrub: 0.38,
             anticipatePin: 1,
             fastScrollEnd: true,
             invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              if (timelineProgressRef.current) {
-                timelineProgressRef.current.style.transform = `scaleX(${Math.max(
-                  0.06,
-                  self.progress
-                )})`;
-              }
-            },
+            onRefresh: measure,
+          },
+          onUpdate() {
+            const x = gsap.getProperty(trackEl, 'x');
+            scaleCards.forEach((scale, i) => {
+              const distance = Math.min(1, Math.abs(offsets[i] + x) / 530);
+              scale(1 - 0.044 * distance * distance);
+            });
+            if (timelineProgressRef.current) {
+              timelineProgressRef.current.style.transform = `scaleX(${Math.max(0.06, this.progress())})`;
+            }
           },
         });
 
@@ -276,19 +300,19 @@ export default function Experience() {
           trackEl,
           {
             x: () => -getDistance(),
+            duration: 1,
             ease: 'none',
           },
           0
         );
 
         // Gentle floating vertical drift & counter-rotation per milestone while panning horizontally
-        const floatCards = gsap.utils.toArray('.exp-float-card', trackEl);
         floatCards.forEach((card, i) => {
           const dir = i % 2 === 0 ? -1 : 1;
           tl.fromTo(
             card,
             { y: dir * -12, rotate: dir * -0.7 },
-            { y: dir * 16, rotate: dir * 0.7, ease: 'none' },
+            { y: dir * 16, rotate: dir * 0.7, duration: 1, ease: 'none' },
             0
           );
         });
@@ -424,16 +448,19 @@ export default function Experience() {
     </>
   );
 
-  const renderToolButton = (tool) => {
+  const renderToolButton = (tool, index) => {
     const isSelected = activeTechId === tool.id;
     return (
       <motion.button
         key={tool.id}
+        data-loop=""
+        data-keycap=""
+        style={{ '--phase': index * 0.16 + 's' }}
         type="button"
         onClick={() => setActiveTechId(tool.id)}
         aria-pressed={isSelected}
-        whileHover={prefersReduced ? undefined : { y: -2 }}
-        whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+        whileHover={prefersReduced ? undefined : { y: -3 }}
+        whileTap={prefersReduced ? undefined : { y: 3, scale: 0.95 }}
         transition={{ type: 'spring', stiffness: 380, damping: 24 }}
         className={`min-h-[44px] w-full px-3.5 py-2.5 rounded-xl font-mono text-xs border text-left flex items-center gap-2.5 transition-colors ${
           isSelected
@@ -675,7 +702,7 @@ export default function Experience() {
                   techCategory === 'all' ? 'max-h-[248px] lg:max-h-none overflow-y-auto pr-0.5' : ''
                 }`}
               >
-                {visibleTools.map((tool) => renderToolButton(tool))}
+                {visibleTools.map(renderToolButton)}
               </div>
             </div>
 
@@ -683,12 +710,12 @@ export default function Experience() {
             <div className="lg:col-span-6">
               <motion.div
                 key={selectedToolMeta.id}
-                initial={prefersReduced ? false : { opacity: 0.45, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={prefersReduced ? false : { opacity: 0.45, y: 9, clipPath: 'inset(0% 0% 85% 0%)' }}
+                animate={{ opacity: 1, y: 0, clipPath: 'inset(-2% -2% -2% -2%)' }}
                 transition={
                   prefersReduced
                     ? { duration: 0 }
-                    : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0.41, ease: [0.22, 1, 0.36, 1] }
                 }
                 className="p-5 sm:p-6 rounded-xl bg-[#F2F2EC] border border-[#282B1E]/15 space-y-3"
               >

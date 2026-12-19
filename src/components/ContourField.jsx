@@ -16,6 +16,7 @@ export default function ContourField({ variant = 'stone', className = '' }) {
 
   return (
     <svg
+      data-loop=""
       viewBox="0 0 1440 900"
       fill="none"
       preserveAspectRatio="xMidYMid slice"
@@ -39,6 +40,8 @@ export default function ContourField({ variant = 'stone', className = '' }) {
           strokeWidth="1.15"
         />
       </g>
+      <path className="contour-light" pathLength="100" stroke="#D2FF00" strokeWidth="2.8"
+        strokeLinecap="round" strokeOpacity="0" d="M -100 660 C 160 560, 390 790, 710 650 C 980 530, 1240 730, 1540 610" />
       <g className="kx-contour-layer-b">
         <path
           d="M 260 -60 C 440 180, 160 440, 380 680 C 495 805, 650 860, 760 960"

@@ -1,0 +1,500 @@
+/* Independent translate/rotate keep scroll and pointer transforms intact. */
+@media (prefers-reduced-motion: no-preference) {
+  #hero .hero-wave-char {
+    animation: name-wave 6.5s ease-in-out infinite;
+    animation-delay: calc(1.75s + var(--beat));
+  }
+  #hero .hx-sticker-hop {
+    animation: sticker-drift 4.8s ease-in-out infinite;
+  }
+  #hero .hx-sticker-hop-alt {
+    animation-delay: -2.3s;
+    animation-duration: 5.7s;
+  }
+  #hero .kx-contour-layer-a,
+  #hero .contour-light {
+    animation: kx-contour-drift-a 6s ease-in-out infinite alternate;
+  }
+  #hero .kx-contour-layer-b {
+    animation: kx-contour-drift-b 8s ease-in-out infinite alternate;
+  }
+  #hero .kx-contour-dash {
+    animation: kx-dash-flow 10s linear infinite;
+  }
+  #hero .contour-light {
+    stroke-opacity: 0.87;
+    stroke-dasharray: 4 96;
+    animation-name: kx-contour-drift-a, contour-trace;
+    animation-duration: 6s, 5.2s;
+    animation-direction: alternate, normal;
+    animation-timing-function: ease-in-out, linear;
+  }
+}
+@keyframes contour-trace {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes name-wave {
+  0%,
+  18%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  6% {
+    translate: 0 -7%;
+    rotate: -2deg;
+  }
+  12% {
+    translate: 0 3%;
+    rotate: 1deg;
+  }
+}
+@keyframes sticker-drift {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: -1deg;
+  }
+  50% {
+    translate: 3px -9px;
+    rotate: 2deg;
+  }
+}
+[data-loops-paused] *,
+[data-loops-paused] *::before,
+[data-loops-paused] *::after,
+[data-sleep],
+[data-sleep] *,
+[data-sleep]::before,
+[data-sleep]::after,
+[data-sleep] *::before,
+[data-sleep] *::after,
+#hero:not([data-idle]) * {
+  animation-play-state: paused !important;
+}
+
+.reel-window {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.digit-window {
+  width: 1ch;
+  height: 1em;
+  overflow: hidden;
+  margin-top: -0.075em;
+}
+[data-reel],
+[data-reel] > span {
+  display: block;
+}
+[data-reel] > span {
+  height: 1em;
+  padding-top: 0.075em;
+}
+.process-circuit {
+  position: absolute;
+  top: 7%;
+  right: 5%;
+  width: 31%;
+  max-width: 156px;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  fill: #d2ff00;
+}
+.process-circuit path {
+  fill: none;
+  stroke: #d2ff00;
+  stroke-width: 1.6;
+  stroke-dasharray: 10 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-fan='open'] > div:first-child {
+    animation: shuffle 7s ease-in-out infinite;
+  }
+  [data-fan='open'] > div:nth-child(2) {
+    animation: shuffle 7s -2.8s ease-in-out infinite;
+  }
+  .floating-photo {
+    animation: sway 6.5s var(--phase) ease-in-out infinite;
+    transform-origin: 50% 12%;
+  }
+  .floating-photo:hover {
+    animation-play-state: paused;
+  }
+  [data-contact-photo] {
+    animation: sway 5s var(--phase) ease-in-out infinite reverse;
+  }
+  .contact-disc-btn {
+    animation: hover-disc 4s ease-in-out infinite;
+  }
+  .footer-wordmark-inner {
+    animation: word-swell 5s ease-in-out infinite;
+  }
+  .footer-wordmark-inner + span {
+    animation-delay: -2.5s;
+  }
+  [data-keycap] > span:first-child {
+    animation: key-light 6s var(--phase) ease-in-out infinite;
+  }
+  .about-cred-rule,
+  [data-flow-line],
+  .process-meter span {
+    overflow: hidden;
+  }
+  .process-meter span {
+    position: relative;
+  }
+  .about-cred-rule::after,
+  .process-meter [data-current]::after,
+  [data-flow-line]::after {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, #d2ff00, transparent);
+    animation: rail-motion 3.6s ease-in-out infinite;
+  }
+  .process-meter [data-current]::after {
+    background: linear-gradient(90deg, transparent, #fff, transparent);
+    animation-duration: 2s;
+  }
+  [data-flow-line] {
+    position: relative;
+  }
+  [data-flow-line]::after {
+    background: linear-gradient(transparent, #d2ff00, transparent);
+    animation-name: vertical-motion;
+  }
+  .process-circuit {
+    opacity: 0.93;
+    animation: circuit-enter 1s ease-out both;
+  }
+  .process-circuit path {
+    animation: line-flow 2.8s linear infinite;
+  }
+  [data-pulse] {
+    animation: step-pulse 2.2s ease-out infinite;
+  }
+}
+@keyframes word-swell {
+  50% {
+    translate: 0 -4%;
+    rotate: -1deg;
+  }
+}
+@keyframes shuffle {
+  0%,
+  68%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  77% {
+    translate: 8px -13px;
+    rotate: 9deg;
+  }
+  89% {
+    translate: -2px 2px;
+    rotate: -4deg;
+  }
+}
+@keyframes hover-disc {
+  50% {
+    translate: 0 -9px;
+    rotate: 2deg;
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    translate: 0 -4px;
+    rotate: -1.35deg;
+  }
+  50% {
+    translate: 0 5px;
+    rotate: 1.35deg;
+  }
+}
+@keyframes key-light {
+  0%,
+  11%,
+  100% {
+    scale: 1;
+  }
+  5% {
+    scale: 1.45;
+    background: #a0bd00;
+    box-shadow: 0 0 0 4px #d2ff0040;
+  }
+}
+@keyframes rail-motion {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+@keyframes vertical-motion {
+  from {
+    translate: 0 -100%;
+  }
+  to {
+    translate: 0 100%;
+  }
+}
+@keyframes line-flow {
+  to {
+    stroke-dashoffset: -56;
+  }
+}
+@keyframes circuit-enter {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes step-pulse {
+  0% {
+    box-shadow: 0 0 0 0 #d2ff0080;
+  }
+  72%,
+  100% {
+    box-shadow: 0 0 0 9px #d2ff0000;
+  }
+}
+
+/* The original still remains legible between each illustrated sequence. */
+.project-loop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #d2ff00;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, #11120ef5 0%, #11120ebd 50%, #11120e33 100%);
+}
+.project-loop svg {
+  width: 100%;
+  height: 90%;
+  max-height: 300px;
+}
+.project-loop text {
+  fill: #f2f2ec;
+  stroke: none;
+  text-anchor: middle;
+  font:
+    600 13px 'Inter Tight',
+    sans-serif;
+}
+.project-loop .sim-label {
+  fill: #d2ff00;
+  font:
+    600 10px 'JetBrains Mono',
+    monospace;
+  letter-spacing: 1.4px;
+}
+.project-loop .timer-value {
+  font:
+    700 20px 'JetBrains Mono',
+    monospace;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-loop {
+    animation: show-demo 8s ease-in-out infinite;
+  }
+  .project-loop .timer-ring {
+    stroke-dasharray: 100;
+    animation: countdown 8s linear infinite;
+  }
+  .timer-value {
+    animation: timer-tick 8s steps(1) infinite;
+  }
+  .chain-route {
+    stroke-dasharray: 100;
+    animation: draw-chain 8s linear infinite;
+  }
+  .node-flash {
+    opacity: 0;
+    animation: node-flash 8s ease-out infinite;
+  }
+  .audio-bar {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: audio-meter 0.54s ease-in-out alternate infinite;
+  }
+  .transcript {
+    animation: speech-text 8s steps(28) infinite;
+  }
+  .leaf-scan {
+    animation: scan 8s ease-in-out infinite;
+  }
+  .sprout {
+    transform-origin: center bottom;
+    transform-box: fill-box;
+    animation: leaf-grow 8s ease-in-out infinite;
+  }
+  .bottle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: product-in 8s ease-in-out infinite;
+  }
+  .order-check {
+    stroke-dasharray: 1;
+    animation: confirm 8s ease-out infinite;
+  }
+}
+@keyframes show-demo {
+  0%,
+  10%,
+  69%,
+  100% {
+    opacity: 0;
+  }
+  19%,
+  58% {
+    opacity: 1;
+  }
+}
+@keyframes countdown {
+  0%,
+  14% {
+    stroke-dashoffset: 0;
+  }
+  51%,
+  100% {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes timer-tick {
+  0%,
+  64%,
+  100% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  26.5% {
+    opacity: 0;
+  }
+}
+@keyframes draw-chain {
+  0%,
+  14% {
+    stroke-dashoffset: 100;
+  }
+  51%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes node-flash {
+  0% {
+    opacity: 1;
+    scale: 0.8;
+  }
+  11%,
+  100% {
+    opacity: 0;
+    scale: 1.55;
+  }
+}
+@keyframes audio-meter {
+  from {
+    scale: 1 0.17;
+  }
+  to {
+    scale: 1 1.2;
+  }
+}
+@keyframes speech-text {
+  0%,
+  15% {
+    clip-path: inset(0 100% 0 0);
+  }
+  51%,
+  100% {
+    clip-path: inset(0);
+  }
+}
+@keyframes scan {
+  0%,
+  48%,
+  100% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  14% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  32% {
+    translate: 0 71px;
+  }
+  43% {
+    opacity: 1;
+  }
+}
+@keyframes leaf-grow {
+  0%,
+  17% {
+    scale: 0;
+  }
+  33% {
+    scale: 1.09;
+  }
+  37%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes product-in {
+  0%,
+  10% {
+    translate: -27px 0;
+    rotate: -14deg;
+  }
+  35% {
+    translate: 0 -4px;
+    rotate: 3deg;
+  }
+  58%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+@keyframes confirm {
+  0%,
+  40% {
+    stroke-dashoffset: 1;
+  }
+  51%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+[data-loops-paused] .project-loop {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-loop,
+  .process-circuit,
+  .contour-light {
+    display: none;
+  }
+  .digit-window [data-reel] {
+    transform: translateY(-90%) !important;
+  }
+}

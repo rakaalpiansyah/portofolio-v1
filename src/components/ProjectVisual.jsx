@@ -8,10 +8,11 @@ export default function ProjectVisual({
 }) {
   if (!project) return null;
 
-  const isBentoShrink = hoverStyle === 'bento';
-  const imgHoverClass = isBentoShrink
-    ? 'hb-bento-media'
-    : 'group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
+  const imgHoverClass = {
+    tracked: '',
+    bento: 'hb-bento-media',
+    visor: 'group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+  }[hoverStyle];
 
   if (project.isIconFrame) {
     return (

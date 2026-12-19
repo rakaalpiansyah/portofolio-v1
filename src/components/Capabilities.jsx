@@ -28,8 +28,8 @@ function StickyCapCard({ index, total, isPinned, onClick, prefersReduced, childr
         type="button"
         onClick={onClick}
         aria-pressed={isPinned}
-        initial={prefersReduced ? false : { opacity: 0, y: 28, scale: 0.96 }}
-        whileInView={prefersReduced ? undefined : { opacity: 1, y: 0, scale: 1 }}
+        initial={prefersReduced ? false : { opacity: 0, rotateX: -12, transformPerspective: 900 }}
+        whileInView={prefersReduced ? undefined : { opacity: 1, rotateX: 0 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={
           prefersReduced
@@ -126,7 +126,7 @@ export default function Capabilities({ onNavigate }) {
               trigger: gridRef.current,
               start: 'top 90%',
               end: 'bottom 15%',
-              scrub: 0.85,
+              scrub: 0.36,
             },
           }
         );
@@ -141,7 +141,7 @@ export default function Capabilities({ onNavigate }) {
               trigger: gridRef.current,
               start: 'top 90%',
               end: 'bottom 15%',
-              scrub: 0.85,
+              scrub: 0.36,
             },
           }
         );
@@ -315,10 +315,14 @@ export default function Capabilities({ onNavigate }) {
           setPinnedCap(isPinned ? null : idx);
         }}
         aria-pressed={isPinned}
-        initial={prefersReduced ? false : { opacity: 0, y: 36, scale: 0.94, rotateX: 8 }}
+        initial={prefersReduced ? false : { opacity: 0, y: 44, scale: 0.96, rotateX: -12 }}
         whileInView={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
         viewport={{ once: true, amount: 0.12 }}
-        transition={{ type: 'spring', stiffness: 230, damping: 24, delay: prefersReduced ? 0 : i * 0.06 }}
+        transition={prefersReduced ? { duration: 0 } : {
+          type: 'spring', stiffness: 185, damping: 23,
+          delay: i * 0.075 + (trackId === 'systems' ? 0 : 0.1),
+        }}
+        whileHover={prefersReduced ? undefined : { y: -4, transition: { duration: 0.18 } }}
         whileTap={prefersReduced ? undefined : { scale: 0.985 }}
         style={{ transformPerspective: 1000 }}
         className={`cap-pillar-card w-full text-left rounded-2xl p-5 border hover:-translate-y-0.5 transition-colors duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
@@ -458,7 +462,7 @@ export default function Capabilities({ onNavigate }) {
             aria-hidden="true"
             className="hidden md:flex pointer-events-none absolute inset-y-4 left-1/2 -translate-x-1/2 w-6 lg:w-8 items-center justify-center z-0"
           >
-            <svg viewBox="0 0 32 420" fill="none" className="w-8 h-full overflow-visible">
+            <svg data-loop="" viewBox="0 0 32 420" fill="none" className="w-8 h-full overflow-visible">
               <path
                 id="cap-signal-spine"
                 d="M 16 8 C 24 115, 8 220, 16 320 C 20 365, 16 392, 16 412"
