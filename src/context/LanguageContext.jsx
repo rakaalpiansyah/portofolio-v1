@@ -5,14 +5,16 @@ const LanguageContext = createContext(null);
 
 const META_BY_LANG = {
   id: {
-    title: 'Raka Alpiansyah (rakaalpiansyah) | Software & AI Engineer Portfolio',
+    locale: 'id_ID',
+    title: 'Raka Alpiansyah | Software & AI Engineer di Bandung',
     description:
-      'Portofolio resmi Raka Alpiansyah (rakaalpiansyah), Software Engineer dan AI Engineer di Bandung, Indonesia. Spesialis Backend Architecture (Laravel, FastAPI), AI Engineering, Blockchain, dan Flutter.',
+      'Portofolio Raka Alpiansyah, Software & AI Engineer di Bandung. Lihat proyek backend Laravel dan FastAPI, transkripsi rapat dengan AI, dan aplikasi Flutter.',
   },
   en: {
-    title: 'Raka Alpiansyah (rakaalpiansyah) | Software & AI Engineer Portfolio',
+    locale: 'en_US',
+    title: 'Raka Alpiansyah | Software & AI Engineer in Bandung',
     description:
-      'Official portfolio of Raka Alpiansyah (rakaalpiansyah), Software & AI Engineer in Bandung, Indonesia specializing in Laravel & FastAPI Backend Architecture, AI Pipelines, Hyperledger Blockchain, and Flutter.',
+      'Explore projects by Raka Alpiansyah, a Software & AI Engineer in Bandung building Laravel and FastAPI backends, AI meeting transcription tools and Flutter apps.',
   },
 };
 
@@ -71,12 +73,15 @@ export function LanguageProvider({ children }) {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
-      const metaCfg = META_BY_LANG[lang] || META_BY_LANG.id;
-      document.title = metaCfg.title;
-      const descEl = document.querySelector('meta[name="description"]');
-      if (descEl) {
-        descEl.setAttribute('content', metaCfg.description);
-      }
+      const { title, description, locale } = META_BY_LANG[lang];
+      document.title = title;
+      const updateMeta = (selector, content) => {
+        document.querySelectorAll(selector).forEach(tag => { tag.content = content; });
+      };
+      updateMeta('meta[property="og:title"], meta[name="twitter:title"]', title);
+      updateMeta('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]', description);
+      updateMeta('meta[property="og:locale"]', locale);
+      updateMeta('meta[property="og:locale:alternate"]', META_BY_LANG[lang === 'id' ? 'en' : 'id'].locale);
     }
   }, [lang]);
 
