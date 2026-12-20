@@ -98,6 +98,8 @@
     <!-- Google Fonts: Big Shoulders Display, Bodoni Moda, Inter Tight, JetBrains Mono (Non-blocking with swap) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/intertight/v9/NGSwv5HMAFg6IuGlBNMjxLsH8ahuQ2e8.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bigshouldersdisplay/v24/fC1_PZJEZG-e9gHhdI4-NBbfd2ys3SjJCx1czNDuDJAM2w.woff2" />
     <link
       rel="preload"
       as="style"
@@ -332,6 +334,16 @@
     </script>
   </head>
   <body class="bg-[#F2F2EC] text-[#11120E] font-body antialiased selection:bg-[#D2FF00] selection:text-[#11120E] overflow-x-hidden">
+    <template id="intro-logo">
+      <div aria-hidden="true" class="fixed inset-0 z-[100] bg-[#282B1E] text-[#D2FF00] flex flex-col items-center justify-center gap-4 pointer-events-none select-none will-change-transform">
+        <svg viewBox="0 0 120 56" fill="none" class="w-28 h-14 text-[#D2FF00]" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 12 46 L 12 10 L 34 10 C 44 10 44 28 34 28 L 12 28 M 28 28 L 44 46" stroke="currentColor" class="kx-route-strike" />
+          <path d="M 60 46 L 76 10 L 92 46 M 66 34 L 86 34" stroke="#F2F2EC" class="kx-route-strike" />
+          <circle cx="105" cy="42" r="4" fill="#D2FF00" />
+        </svg>
+        <span class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#B6BAAB]">RAKA ALPIANSYAH</span>
+      </div>
+    </template>
     <div id="root"></div>
     <noscript>
       <main>

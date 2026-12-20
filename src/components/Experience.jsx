@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -101,9 +102,11 @@ export default function Experience({ scheduleRefresh }) {
   const [expFilter, setExpFilter] = useState('all');
   const [techCategory, setTechCategory] = useState('backend');
   const [activeTechId, setActiveTechId] = useState('laravel');
+  const firstTool = useRef(true);
+  useEffect(() => { firstTool.current = false; }, []);
 
   // Heading reveal, Toolkit panel reveal, and single Marquee velocity-skew animations
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const section = sectionRef.current;
     if (!section) return;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -223,7 +226,7 @@ export default function Experience({ scheduleRefresh }) {
       if (marqueeSkewRef.current) gsap.set(marqueeSkewRef.current, { clearProps: 'transform' });
       ctx.revert();
     };
-  }, []);
+  });
 
   // Desktop Pinned Horizontal Floating Timeline (expFilter === 'all') vs Mobile/Filtered Staggered Timeline
   useEffect(() => {
@@ -694,7 +697,7 @@ export default function Experience({ scheduleRefresh }) {
             <div className="lg:col-span-6">
               <motion.div
                 key={selectedToolMeta.id}
-                initial={prefersReduced ? false : { opacity: 0.45, y: 9, clipPath: 'inset(0% 0% 85% 0%)' }}
+                initial={prefersReduced || firstTool.current ? false : { opacity: 0.45, y: 9, clipPath: 'inset(0% 0% 85% 0%)' }}
                 animate={{ opacity: 1, y: 0, clipPath: 'inset(-2% -2% -2% -2%)' }}
                 transition={
                   prefersReduced

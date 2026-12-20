@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, useReducedMotion, useTransform } from 'framer-motion';
@@ -84,7 +85,7 @@ export default function Capabilities({ onNavigate, scheduleRefresh }) {
     };
   }, [mobileFilter, lang, scheduleRefresh]);
 
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const section = sectionRef.current;
     if (!section) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -229,7 +230,7 @@ export default function Capabilities({ onNavigate, scheduleRefresh }) {
       mm.revert();
       ctx.revert();
     };
-  }, []);
+  });
 
   const systemsIndices = [0, 3, 5];
   const aiIndices = [1, 2, 4];

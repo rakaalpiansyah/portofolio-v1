@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ArrowUpRight, GithubLogo, X } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
@@ -11,18 +11,12 @@ export default function CaseStudyDrawer() {
   const { activeCaseIndex, closeCaseStudy } = useScrollControl();
   const dialogRef = useRef(null);
   const scrollerRef = useRef(null);
-  const [renderedIdx, setRenderedIdx] = useState(0);
+  const renderedIdx = activeCaseIndex ?? 0;
 
   const projects = STATIC_PROJECT_META.map((meta, idx) => ({
     ...meta,
     ...(t.projects.items[idx] || {}),
   }));
-
-  useEffect(() => {
-    if (activeCaseIndex !== null) {
-      setRenderedIdx(activeCaseIndex);
-    }
-  }, [activeCaseIndex]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -189,7 +183,7 @@ export default function CaseStudyDrawer() {
         </div>
 
         <div className="drawer-stagger aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#161812] border border-[#2D3024]">
-          <ProjectVisual project={drawerProject} />
+          {activeCaseIndex !== null && <ProjectVisual project={drawerProject} />}
         </div>
 
         <div className="drawer-stagger space-y-2">

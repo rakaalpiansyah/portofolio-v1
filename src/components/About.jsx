@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -30,8 +31,9 @@ function ScrubWords({ text, langKey }) {
   );
 }
 
-export default function About() {
+export default function About({ ready }) {
   const sectionRef = useRef(null);
+  const bioRef = useRef(null);
   const archCapRef = useRef(null);
   const identityWrapRef = useRef(null);
   const scribble1Ref = useRef(null);
@@ -39,11 +41,12 @@ export default function About() {
   const leadHighlightRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const { lang, t } = useLanguage();
-  const prefersReduced = Boolean(useReducedMotion());
+  // Keep the server markup until hydration, then replace reels with plain numbers.
+  const prefersReduced = Boolean(useReducedMotion()) && ready;
 
   const email = 'rakaalpiansyah@gmail.com';
 
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion || !sectionRef.current) return;
 
@@ -218,9 +221,9 @@ export default function About() {
     }, sectionRef);
 
     return () => ctx.revert();
-  }, []);
+  }, [], { margin: -1 });
 
-  useEffect(() => {
+  useNearbyEffect(bioRef, () => {
     if (!sectionRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -247,7 +250,7 @@ export default function About() {
     }, sectionRef);
 
     return () => ctx.revert();
-  }, [lang]);
+  }, [lang], { margin: 120 });
 
   const handleCopyEmail = () => {
     if (navigator.clipboard) {
@@ -450,7 +453,7 @@ export default function About() {
 
         {/* Bio Columns + Verified Channels Strip */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start pt-4 border-t border-[#F2F2EC]/15">
-          <div className="about-bio-grid lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
+          <div ref={bioRef} className="about-bio-grid lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
             <p className="about-bio-p text-sm sm:text-base text-[#F2F2EC] leading-relaxed max-w-[60ch]">
               <ScrubWords text={t.about.p1} langKey={`${lang}-p1`} />
             </p>
@@ -509,7 +512,7 @@ export default function About() {
                     href={href}
                     target={href.startsWith('http') ? '_blank' : undefined}
                     rel={href.startsWith('http') ? 'me noopener noreferrer' : 'me'}
-                    aria-label={ariaLabel}
+                    aria-label={`${handle} (${name})`}
                     title={ariaLabel}
                     className={`group min-h-[44px] px-3 py-2 rounded-xl bg-[#282B1E] border border-[#F2F2EC]/15 hover:border-[#D2FF00] hover:-translate-y-0.5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-between gap-2 ${spanClass}`}
                   >

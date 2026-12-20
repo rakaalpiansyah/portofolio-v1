@@ -67,8 +67,16 @@ export function fallPlan({ left, top }, right, floor, vx, vy) {
 export function spritePlayer(pet) {
   const sprite = pet.firstElementChild;
   const extra = new Image();
+  const full = new Image();
+  const highDpi = matchMedia('(min-width: 768px) and (min-resolution: 1.5dppx)');
   let previous, sheet;
   let raf, tick;
+
+  function preloadMotion() {
+    if (full.src) return;
+    full.fetchPriority = 'low';
+    full.src = import.meta.env.BASE_URL + (highDpi.matches ? 'raka-pet.webp' : 'raka-pet-compact.webp');
+  }
 
   function preloadLedge() {
     if (!extra.src) extra.src = import.meta.env.BASE_URL + 'raka-ledge.webp';
@@ -78,6 +86,7 @@ export function spritePlayer(pet) {
     cancelAnimationFrame(raf);
     clearTimeout(tick);
     extra.onload = null;
+    full.onload = null;
   }
 
   function show(name, progress = 0) {
@@ -85,23 +94,32 @@ export function spritePlayer(pet) {
     let frame = first + Math.min(length - 1, Math.floor(progress * length));
     const split = atlas.cols * atlas.rows;
     extra.onload = null;
+    full.onload = null;
+    if (name !== 'idle' && frame < split && !full.naturalWidth) {
+      preloadMotion();
+      full.onload = () => show(name, progress);
+      return;
+    }
     if (frame >= split && (!extra.complete || !extra.naturalWidth)) {
       preloadLedge();
       // Keep a matching pose visible on slow connections, including a static reduced-motion seat.
       extra.onload = () => show(name, progress);
-      frame = atlas.clips[name === 'prepare' ? 'idle' : 'sit'][0];
+      frame = atlas.clips[name === 'prepare' || !full.naturalWidth ? 'idle' : 'sit'][0];
     }
     if (frame === previous) return;
     previous = frame;
     const ledge = frame >= split;
-    const rows = ledge ? atlas.ledgeRows : atlas.rows;
-    if (sheet !== ledge) {
-      sprite.style.backgroundImage = ledge ? `url("${extra.src}")` : '';
-      sprite.style.backgroundSize = `${atlas.cols * 100}% ${rows * 100}%`;
-      sheet = ledge;
+    const idle = frame < atlas.clips.idle[1];
+    const texture = idle ? null : ledge ? extra : full;
+    const rows = idle ? 1 : ledge ? atlas.ledgeRows : atlas.rows;
+    const cols = idle ? atlas.clips.idle[1] : atlas.cols;
+    if (sheet !== texture) {
+      sprite.style.backgroundImage = texture ? `url("${texture.src}")` : '';
+      sprite.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+      sheet = texture;
     }
-    const x = (frame % atlas.cols) / (atlas.cols - 1);
-    const y = Math.floor((ledge ? frame - split : frame) / atlas.cols) / (rows - 1);
+    const x = (frame % cols) / (cols - 1);
+    const y = idle ? 0 : Math.floor((ledge ? frame - split : frame) / cols) / (rows - 1);
     sprite.style.backgroundPosition = `${x * 100}% ${y * 100}%`;
   }
 
@@ -139,5 +157,5 @@ export function spritePlayer(pet) {
       show('swing', Math.round(frame + steps * t * (2 - t)) % length / length);
     }, done);
   }
-  return { cancel, show, loop, play, finishSwing, preloadLedge };
+  return { cancel, show, loop, play, finishSwing, preloadLedge, preloadMotion };
 }

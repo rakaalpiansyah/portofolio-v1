@@ -19,6 +19,7 @@ async function open(t, width, lang = 'id') {
   t.after(() => page.close());
   await page.goto(url + '/?lang=' + lang);
   await page.waitForSelector('#hero[data-idle]');
+  await page.waitForSelector('#footer', { state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
@@ -45,7 +46,8 @@ test('large previews and the ledge sprite wait until needed', async t => {
     const page = await open(t, width);
     await page.waitForLoadState('networkidle');
     const early = await page.evaluate(() => {
-      const deferred = [...document.querySelectorAll('#process img')].map(img => img.src);
+      const deferred = [...document.querySelectorAll('#process img, [data-contact-photo] img')]
+        .map(img => new URL(img.dataset.src || img.src, document.baseURI).href);
       return performance.getEntriesByType('resource')
         .filter(e => deferred.includes(e.name) || e.name.endsWith('/raka-ledge.webp'))
         .map(e => e.name);

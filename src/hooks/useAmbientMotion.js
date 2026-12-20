@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
 export default function useAmbientMotion(root, blocked) {
-  const [hidden, setHidden] = useState(document.hidden);
+  const [hidden, setHidden] = useState(false);
   const [reduced, setReduced] = useState(
-    () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const stopped = hidden || blocked || reduced;
 

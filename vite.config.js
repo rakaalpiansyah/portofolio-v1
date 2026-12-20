@@ -1,7 +1,39 @@
-import { defineConfig } from 'vite';
+import { createServer, defineConfig } from 'vite';
+import { firstPaint, initialLanguage, playEntrance } from './src/firstPaint.js';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
+
+// Reuse the React components and translations for both first screens. Templates
+// keep the unselected language inert and leave the noscript fallback intact.
+function firstScreenPlugin() {
+  return {
+    name: 'portfolio-first-screen',
+    apply: 'build',
+    async transformIndexHtml(html, { bundle }) {
+      const server = await createServer({
+        configFile: false,
+        server: { middlewareMode: true, hmr: false, watch: null },
+        optimizeDeps: { noDiscovery: true },
+        ssr: { noExternal: ['gsap'] },
+      });
+      try {
+        const { render } = await server.ssrLoadModule('/src/entry-server.jsx');
+        const screens = ['id', 'en'].map(lang =>
+          `<template id="screen-${lang}">${render(lang)}</template>`
+        ).join('');
+        const styled = html.replace(/<link rel="stylesheet" crossorigin href="\.\/(assets\/[^"]+\.css)">/g, (tag, file) =>
+          bundle[file] ? `<style>${bundle[file].source.replaceAll('url(../', 'url(./')}</style>` : tag
+        );
+        return styled.replace('<div id="root"></div>', root =>
+          `${screens}${root}<script>(${firstPaint})(document.getElementById('root'), (${initialLanguage})(), ${playEntrance})</script>`
+        );
+      } finally {
+        await server.close();
+      }
+    },
+  };
+}
 
 function agenticAndSeoStaticPlugin() {
   const attachMiddleware = (middlewares) => {
@@ -41,10 +73,10 @@ function agenticAndSeoStaticPlugin() {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), agenticAndSeoStaticPlugin()],
+  plugins: [react(), agenticAndSeoStaticPlugin(), firstScreenPlugin()],
   base: './', // Ensures relative asset paths work anywhere including InfinityFree htdocs
   build: {
-    cssCodeSplit: true,
+    cssCodeSplit: false,
     minify: 'esbuild',
     rollupOptions: {
       output: {

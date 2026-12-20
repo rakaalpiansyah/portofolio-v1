@@ -1,48 +1,22 @@
 import useDepth from './hooks/useDepth';
 import useAmbientMotion from './hooks/useAmbientMotion';
-import './ambient.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-import Preloader from './components/Preloader';
+import { firstPaint, playEntrance } from './firstPaint';
 import CustomCursor from './components/CustomCursor';
 import KineticThread from './components/KineticThread';
 import Navbar from './components/Navbar';
 import FloatingQuickPill from './components/FloatingQuickPill';
 import PortfolioPet from './components/PortfolioPet';
-import CaseStudyDrawer from './components/CaseStudyDrawer';
 import Hero from './components/Hero';
 import About from './components/About';
-import Experience from './components/Experience';
-import Capabilities from './components/Capabilities';
-import Projects from './components/Projects';
-import Process from './components/Process';
-import Contact from './components/Contact';
-import Footer from './components/Footer';
-import CurvedTransition from './components/CurvedTransition';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ScrollControlProvider, useScrollControl } from './context/ScrollControlContext';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
-
-// Changing the active navigation item should not rerender every section.
-const PortfolioSections = React.memo(function PortfolioSections({ onNavigate, scheduleRefresh }) {
-  return (
-    <>
-      <CurvedTransition fromColor="#282B1E" toColor="#F2F2EC" />
-      <Experience scheduleRefresh={scheduleRefresh} />
-      <div className="relative w-full">
-        <Capabilities onNavigate={onNavigate} scheduleRefresh={scheduleRefresh} />
-        <Projects />
-      </div>
-      <CurvedTransition fromColor="#11120E" toColor="#F2F2EC" />
-      <Process />
-      <Contact />
-    </>
-  );
-});
 
 function PortfolioShell() {
   const wrapperRef = useRef(null);
@@ -51,27 +25,40 @@ function PortfolioShell() {
   const refreshFrame = useRef(null);
   const [activeTheme, setActiveTheme] = useState('light');
   const [activeSection, setActiveSection] = useState('hero');
-  const [preloaderDone, setPreloaderDone] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-    if (
-      typeof navigator !== 'undefined' &&
-      /bot|crawl|spider|slurp|googlebot|bingbot|yandex|duckduckbot|baiduspider|lighthouse|pagespeed|gtmetrix|facebookexternalhit|linkedinbot|whatsapp|twitterbot|applebot|perplexity|claudebot|gptbot|oai-searchbot/i.test(
-        navigator.userAgent || ''
-      )
-    ) {
-      return true;
-    }
-    try {
-      return sessionStorage.getItem('raka_preloader_done') === '1';
-    } catch (err) {
-      return false;
-    }
-  });
+  const [preloaderDone, setPreloaderDone] = useState(false);
+  const [sections, setSections] = useState(null);
+  const mounted = Boolean(sections);
+  const pendingTarget = useRef(null);
   const { lang, t } = useLanguage();
   const { lenisRef, scrollToTarget, scrollToTop, hasModalOpen } = useScrollControl();
-  useDepth(wrapperRef);
+  useDepth(wrapperRef, mounted);
   const motionStopped = useAmbientMotion(wrapperRef, hasModalOpen);
+
+  useEffect(() => {
+    const root = wrapperRef.current.parentElement;
+    if (!root.dataset.introEnd) firstPaint(root, lang, playEntrance);
+    root.dataset.interactive = 'true';
+    root.dispatchEvent(new Event('interactive'));
+    const timer = setTimeout(() => setPreloaderDone(true), Math.max(0, +root.dataset.introEnd - performance.now()));
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    import('./PortfolioSections').then(module => {
+      if (!active) return;
+      React.startTransition(() => setSections(module));
+    });
+    return () => { active = false; };
+  }, []);
+
+  const navigate = useCallback(target => {
+    if (!mounted && target !== '#hero') {
+      pendingTarget.current = target;
+      return;
+    }
+    scrollToTarget(target);
+  }, [mounted, scrollToTarget]);
 
   // Language changes rebuild multiple pinned sections in the same React commit.
   const scheduleRefresh = useCallback(() => {
@@ -88,13 +75,13 @@ function PortfolioShell() {
       refreshFrame.current = null;
     };
     ScrollTrigger.addEventListener('refresh', cancelPendingRefresh);
-    document.fonts?.addEventListener('loadingdone', scheduleRefresh);
+    if (mounted) document.fonts?.addEventListener('loadingdone', scheduleRefresh);
     return () => {
       cancelPendingRefresh();
       ScrollTrigger.removeEventListener('refresh', cancelPendingRefresh);
       document.fonts?.removeEventListener('loadingdone', scheduleRefresh);
     };
-  }, [scheduleRefresh]);
+  }, [mounted, scheduleRefresh]);
 
   // Touch already scrolls natively. Keep Lenis's non-passive handlers off that path.
   useEffect(() => {
@@ -150,6 +137,7 @@ function PortfolioShell() {
 
   // Sync active canvas theme & section ID using pin-spacer bounds + Lenis scroll callback
   useEffect(() => {
+    if (!mounted) return;
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
 
@@ -205,6 +193,10 @@ function PortfolioShell() {
     ScrollTrigger.addEventListener('scrollEnd', scheduleSync);
 
     scheduleRefresh();
+    if (pendingTarget.current) {
+      scrollToTarget(pendingTarget.current);
+      pendingTarget.current = null;
+    }
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
@@ -215,12 +207,12 @@ function PortfolioShell() {
       ScrollTrigger.removeEventListener('refresh', scheduleSync);
       ScrollTrigger.removeEventListener('scrollEnd', scheduleSync);
     };
-  }, [lang, scheduleRefresh]);
+  }, [lang, mounted, scheduleRefresh, scrollToTarget]);
 
   return (
     <div
       ref={wrapperRef}
-      data-loops-paused={motionStopped || undefined}
+      data-loops-paused={(mounted && motionStopped) || undefined}
       className="relative min-h-screen w-full overflow-x-clip bg-[#F2F2EC] text-[#11120E]"
     >
       <div
@@ -228,8 +220,6 @@ function PortfolioShell() {
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 w-px h-[180px]"
       />
-
-      <Preloader onComplete={() => setPreloaderDone(true)} />
 
       <a href="#main-content" className="skip-link">
         {t.skipToContent}
@@ -240,33 +230,32 @@ function PortfolioShell() {
       <Navbar
         activeTheme={activeTheme}
         activeSection={activeSection}
-        onNavigate={scrollToTarget}
+        onNavigate={navigate}
       />
-      <FloatingQuickPill topSentinelRef={topSentinelRef} />
-      {preloaderDone && <PortfolioPet stopped={motionStopped} hidden={hasModalOpen} />}
+      {mounted && <FloatingQuickPill topSentinelRef={topSentinelRef} />}
+      <PortfolioPet stopped={motionStopped} hidden={hasModalOpen} ready={preloaderDone} />
 
       <main id="main-content" className="relative z-10 w-full">
         <div className="relative w-full">
           <Hero
             playing={preloaderDone && !motionStopped && activeSection === 'hero'}
-            onNavigate={scrollToTarget}
-            ready={preloaderDone}
+            onNavigate={navigate}
           />
-          <About />
+          <About ready={preloaderDone} />
         </div>
-        <PortfolioSections onNavigate={scrollToTarget} scheduleRefresh={scheduleRefresh} />
+        {sections && <sections.Content onNavigate={scrollToTarget} scheduleRefresh={scheduleRefresh} />}
       </main>
 
-      <Footer onNavigate={scrollToTarget} onScrollTop={scrollToTop} />
+      {sections && <sections.Footer onNavigate={scrollToTarget} onScrollTop={scrollToTop} />}
 
-      <CaseStudyDrawer />
+      {sections && <sections.CaseStudyDrawer />}
     </div>
   );
 }
 
-export default function App() {
+export default function App({ initialLang }) {
   return (
-    <LanguageProvider>
+    <LanguageProvider initialLang={initialLang}>
       <ScrollControlProvider>
         <PortfolioShell />
       </ScrollControlProvider>

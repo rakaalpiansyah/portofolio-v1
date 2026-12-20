@@ -25,6 +25,7 @@ async function check(browser, width, reduced) {
   try {
     await page.goto(url);
     await page.locator('#hero').waitFor();
+    await page.locator('#footer').waitFor({ state: 'attached' });
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     if (reduced) {
@@ -46,6 +47,7 @@ async function check(browser, width, reduced) {
     await page.evaluate(() => localStorage.setItem('raka-pause-loops', '1'));
     await page.reload();
     await page.locator('#hero[data-idle]').waitFor();
+    await page.locator('#projects article').first().waitFor({ state: 'attached' });
     await page.waitForFunction(runningLoops);
     await page.evaluate(() => document.querySelector('#projects').scrollIntoView());
     for (const [index, id] of projects.entries()) {

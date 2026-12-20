@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { initialLanguage } from '../firstPaint';
 import { translations } from '../locales/translations';
 
 const LanguageContext = createContext(null);
@@ -18,41 +19,8 @@ const META_BY_LANG = {
   },
 };
 
-export function LanguageProvider({ children }) {
-  const [lang, setLangState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const paramLang = new URLSearchParams(window.location.search).get('lang');
-        if (paramLang === 'id' || paramLang === 'en') {
-          return paramLang;
-        }
-      } catch (err) {
-        // Ignore URL parsing issue
-      }
-
-      try {
-        const saved = localStorage.getItem('portfolio_lang');
-        if (saved === 'id' || saved === 'en') {
-          return saved;
-        }
-      } catch (err) {
-        // Ignore storage restriction
-      }
-    }
-
-    // Default to device / browser language setting
-    if (typeof window !== 'undefined' && typeof navigator !== 'undefined') {
-      const primaryLang = (
-        (navigator.languages && navigator.languages[0]) ||
-        navigator.language ||
-        navigator.userLanguage ||
-        'id'
-      ).toLowerCase();
-      return primaryLang.startsWith('id') ? 'id' : 'en';
-    }
-
-    return 'id';
-  });
+export function LanguageProvider({ children, initialLang }) {
+  const [lang, setLangState] = useState(() => initialLang || initialLanguage());
 
   const setLang = (newLang) => {
     if (newLang === 'id' || newLang === 'en') {

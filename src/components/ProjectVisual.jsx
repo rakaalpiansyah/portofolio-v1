@@ -25,9 +25,9 @@ export default function ProjectVisual({
           className="ln-visor-sweep absolute inset-0 z-10 pointer-events-none bg-gradient-to-b from-[#D2FF00]/20 via-transparent to-[#11120E]/20"
         />
         <img
+          loading={priority ? 'eager' : 'lazy'}
           src={project.image}
           alt={`${project.title} - Raka Alpiansyah`}
-          loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           className={`relative z-10 w-24 h-24 object-contain rounded-2xl shadow-2xl ${imgHoverClass}`}
         />
@@ -38,9 +38,9 @@ export default function ProjectVisual({
   return (
     <div className={`relative w-full h-full overflow-hidden ${className}`}>
       <img
+        loading={priority ? 'eager' : 'lazy'}
         src={project.image}
         alt={`${project.title} - Raka Alpiansyah`}
-        loading={priority ? 'eager' : 'lazy'}
         decoding="async"
         className={`w-full h-full ${project.imgClass || 'object-cover object-center'} ${imgHoverClass}`}
       />

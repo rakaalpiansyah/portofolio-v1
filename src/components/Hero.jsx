@@ -1,8 +1,10 @@
+import { startInk } from '../heroInk';
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import useVisibleScroll from '../hooks/useVisibleScroll';
+import { playEntrance } from '../firstPaint';
 import { ArrowDown } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import useScrambleText from '../hooks/useScrambleText';
@@ -39,13 +41,13 @@ function ElasticHeadline({ text, className = '' }) {
           <span className="inline-block whitespace-nowrap mr-[0.18em] last:mr-0">
             {word.split('').map((char, cIdx) => (
               // Entrance and pointer feedback use independent transforms.
-              <span key={cIdx} className="hero-wave-char inline-block will-change-transform" style={{ '--beat': (cIdx + wIdx * 4) * 0.068 + 's' }}>
+              <span key={cIdx} className="hero-wave-char inline-block" style={{ '--beat': (cIdx + wIdx * 4) * 0.068 + 's' }}>
                 <span
                   onMouseEnter={triggerElastic}
                   onPointerDown={triggerElastic}
-                  className="hero-elastic-char inline-block cursor-pointer will-change-transform"
+                  className="hero-elastic-char inline-block cursor-pointer"
                 >
-                  {char}
+                  <span className="hero-enter-char inline-block origin-bottom-left">{char}</span>
                 </span>
               </span>
             ))}
@@ -57,7 +59,7 @@ function ElasticHeadline({ text, className = '' }) {
   );
 }
 
-export default function Hero({ playing, onNavigate, ready = true }) {
+export default function Hero({ playing, onNavigate }) {
   const heroRef = useRef(null);
   const scrimRef = useRef(null);
   const inkRef = useRef(null);
@@ -65,8 +67,10 @@ export default function Hero({ playing, onNavigate, ready = true }) {
   const [stickyTop, setStickyTop] = useState(0);
 
   const { t } = useLanguage();
+  const previousText = useRef(t);
   const prefersReduced = Boolean(useReducedMotion());
   const [wordIdx, setWordIdx] = useState(0);
+  const firstRotation = useRef(true);
 
   const words = t.hero.rotatingWords || [];
   const activeWord = words[wordIdx % Math.max(1, words.length)] || '';
@@ -90,6 +94,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
   const { displayText: scrambledRole, ref: roleRef } = useScrambleText(t.hero.roleScramble, {
     triggerOnView: false,
     duration: 820,
+    initialStart: typeof document === 'undefined' ? undefined : Number(document.getElementById('root').dataset.introStart),
   });
 
   useEffect(() => {
@@ -116,162 +121,35 @@ export default function Hero({ playing, onNavigate, ready = true }) {
   // Rotating word ticker
   useEffect(() => {
     if (!playing || prefersReduced || words.length < 2) return;
-    const id = setInterval(() => {
+    const introEnd = Number(document.getElementById('root').dataset.introEnd);
+    const elapsed = firstRotation.current ? Math.max(0, performance.now() - introEnd) : 0;
+    let id;
+    const rotate = () => {
+      firstRotation.current = false;
       setWordIdx((prev) => (prev + 1) % words.length);
-    }, 3000);
-    return () => clearInterval(id);
+      id = setTimeout(rotate, 3000);
+    };
+    id = setTimeout(rotate, Math.max(0, 3000 - elapsed));
+    return () => clearTimeout(id);
   }, [playing, prefersReduced, words.length]);
 
   useEffect(() => {
     setWordIdx(0);
   }, [t]);
 
-  // Autonomous right-side telemetry ink ribbon (keeps left H1 clear while CustomCursor handles global mouse ink)
   useEffect(() => {
-    const hero = heroRef.current;
-    const canvas = inkRef.current;
-    if (!hero || !canvas || !playing) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let width = 1;
-    let height = 1;
-    let dpr = 1;
-    const points = [];
-    let lastTouchMs = -10000;
-    let lastFrame = 0;
-    let animId = null;
-    let dirty = null;
-    const startMs = performance.now();
-
-    const syncSize = () => {
-      width = Math.max(1, hero.clientWidth);
-      height = Math.max(1, hero.clientHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      dirty = null;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-    };
-    syncSize();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
-    if (ro) ro.observe(hero);
-
-    const pushPoint = (x, y, life) => {
-      const last = points[points.length - 1];
-      if (last && Math.hypot(x - last.x, y - last.y) <= 3) return;
-      points.push({ x, y, life });
-      if (points.length > 36) points.shift();
-    };
-
-    const onPointerMove = (e) => {
-      if (e.pointerType === 'mouse') return;
-      const rect = hero.getBoundingClientRect();
-      lastTouchMs = performance.now();
-      pushPoint(e.clientX - rect.left, e.clientY - rect.top, 1);
-    };
-    hero.addEventListener('pointermove', onPointerMove, { passive: true });
-
-    const frame = (now) => {
-      animId = requestAnimationFrame(frame);
-
-      const elapsed = Math.min(50, now - lastFrame);
-      lastFrame = now;
-      if (now - lastTouchMs > 1800) {
-        const ts = (now - startMs) / 1000;
-        const idleXRatio =
-          width < 768
-            ? 0.5 + 0.3 * Math.sin(ts * 0.95)
-            : 0.9 + 0.055 * Math.sin(ts * 0.95);
-        const idleYRatio =
-          width < 768
-            ? 0.8 + 0.045 * Math.sin(ts * 1.65)
-            : 0.44 + 0.18 * Math.sin(ts * 1.65);
-        pushPoint(width * idleXRatio, height * idleYRatio, 0.78);
-      }
-
-      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-      for (let i = points.length - 1; i >= 0; i--) {
-        const point = points[i];
-        point.life -= elapsed * 0.00144;
-        if (point.life <= 0) {
-          points.splice(i, 1);
-          continue;
-        }
-        left = Math.min(left, point.x);
-        right = Math.max(right, point.x);
-        top = Math.min(top, point.y);
-        bottom = Math.max(bottom, point.y);
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (dirty) {
-        ctx.clearRect(dirty.x, dirty.y, dirty.width, dirty.height);
-        dirty = null;
-      }
-      if (points.length < 2) return;
-      const maxW = width < 768 ? 16 : 24;
-      // The curve stays inside its control points, plus round caps and antialiasing.
-      const pad = maxW / 2 + 2;
-      dirty = { x: left - pad, y: top - pad, width: right - left + 2 * pad, height: bottom - top + 2 * pad };
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      const headLife = points[points.length - 1]?.life ?? 1;
-      ctx.globalAlpha = Math.min(1, headLife * 1.25);
-
-      for (let i = 1; i < points.length; i++) {
-        const curr = points[i];
-        const prev = points[i - 1];
-        const next = points[i + 1];
-        const life = Math.max(0, Math.min(1, curr.life));
-        const p0x = i === 1 ? prev.x : (prev.x + curr.x) * 0.5;
-        const p0y = i === 1 ? prev.y : (prev.y + curr.y) * 0.5;
-        const p1x = !next ? curr.x : (curr.x + next.x) * 0.5;
-        const p1y = !next ? curr.y : (curr.y + next.y) * 0.5;
-
-        ctx.strokeStyle = '#D2FF00';
-        ctx.lineWidth = maxW * Math.pow(life, 1.35);
-        ctx.beginPath();
-        ctx.moveTo(p0x, p0y);
-        ctx.quadraticCurveTo(curr.x, curr.y, p1x, p1y);
-        ctx.stroke();
-      }
-      for (let i = 1; i < points.length; i++) {
-        const curr = points[i];
-        const prev = points[i - 1];
-        const next = points[i + 1];
-        const life = Math.max(0, Math.min(1, curr.life));
-        const p0x = i === 1 ? prev.x : (prev.x + curr.x) * 0.5;
-        const p0y = i === 1 ? prev.y : (prev.y + curr.y) * 0.5;
-        const p1x = !next ? curr.x : (curr.x + next.x) * 0.5;
-        const p1y = !next ? curr.y : (curr.y + next.y) * 0.5;
-
-        ctx.strokeStyle = '#11120E';
-        ctx.lineWidth = 1.6 * Math.pow(life, 0.8);
-        ctx.beginPath();
-        ctx.moveTo(p0x, p0y);
-        ctx.quadraticCurveTo(curr.x, curr.y, p1x, p1y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    };
-    animId = requestAnimationFrame(frame);
-
-    return () => {
-      if (animId) cancelAnimationFrame(animId);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (ro) ro.disconnect();
-      hero.removeEventListener('pointermove', onPointerMove);
-    };
+    if (playing) return startInk(heroRef.current, inkRef.current);
   }, [playing]);
 
   // Entrance and scroll use separate transform properties so a quick swipe can interrupt the intro.
-  React.useLayoutEffect(() => {
-    if (!heroRef.current || !ready) return;
+  useEffect(() => {
+    if (previousText.current === t) return;
+    previousText.current = t;
+    return playEntrance(heroRef.current);
+  }, [t]);
+
+  useEffect(() => {
+    if (!heroRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     let removeReset;
@@ -280,17 +158,6 @@ export default function Hero({ playing, onNavigate, ready = true }) {
       const lines = gsap.utils.toArray('.hero-line-inner', hero);
       const letters = gsap.utils.toArray('.hero-wave-char', hero);
       const next = hero.nextElementSibling;
-      const intro = gsap.timeline({ defaults: { ease: 'power4.out' } });
-      intro
-        .fromTo(letters,
-          { y: i => letters[i].offsetHeight * 1.12, rotation: 8, transformOrigin: 'bottom left' },
-          { y: 0, rotation: 0, duration: 0.82, stagger: 0.026 })
-        .fromTo(lines.slice(1),
-          { yPercent: 112, skewY: 3 },
-          { yPercent: 0, skewY: 0, duration: 0.91, stagger: 0.115, clearProps: 'transform' }, 0.24)
-        .fromTo('.hero-bottom-item',
-          { y: 18, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.62, stagger: 0.055, clearProps: 'transform,opacity' }, 0.42);
 
       // Move the masks on scroll so hover and entrance transforms stay independent.
       if (next) {
@@ -353,7 +220,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
       removeReset?.();
       ctx.revert();
     };
-  }, [ready, t]);
+  }, [t]);
 
   const handleNav = (e, target) => {
     e.preventDefault();
@@ -389,7 +256,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
       }}
       data-canvas-theme="light"
       data-sticky-underlay="true"
-      style={{ top: `${stickyTop}px`, visibility: ready || prefersReduced ? undefined : 'hidden' }}
+      style={{ top: `${stickyTop}px` }}
       className="sticky motion-reduce:relative motion-reduce:!top-auto isolate z-10 min-h-[100dvh] w-full bg-[#F2F2EC] text-[#11120E] pt-20 md:pt-24 pb-4 sm:pb-5 px-4 sm:px-8 flex flex-col justify-between overflow-hidden"
     >
       <ContourField variant="stone" />

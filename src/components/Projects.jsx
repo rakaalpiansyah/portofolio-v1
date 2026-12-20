@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -58,7 +59,7 @@ export default function Projects() {
   };
 
   // Section heading and underline stroke reveal
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const section = sectionRef.current;
     if (!section) return;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -142,7 +143,7 @@ export default function Projects() {
     }, section);
 
     return () => ctx.revert();
-  }, []);
+  });
 
   useEffect(() => {
     if (prefersReduced || !isDesktop) return;
@@ -185,7 +186,7 @@ export default function Projects() {
   }, [prefersReduced, isDesktop]);
 
   // Desktop 3D Deck / Mobile Sticky Stack triggers
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const section = sectionRef.current;
     if (!section) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -354,7 +355,7 @@ export default function Projects() {
     }, section);
 
     return () => ctx.revert();
-  }, [lang, isDesktop]);
+  }, [lang, isDesktop], { immediate: isDesktop });
 
   const inspectShortLabel = t.projects.inspectShort || (lang === 'id' ? 'Detail' : 'Inspect');
 

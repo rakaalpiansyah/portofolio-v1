@@ -71,6 +71,7 @@ test('English deep link and language switch keep a single canonical URL', async 
   t.after(() => page.close());
   await page.goto(new URL('/?lang=en', preview).href, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('html[lang=en] #hero h1');
+  await page.waitForSelector('#footer', { state: 'attached' });
   const en = await checkMetadata(page, 'en');
   await page.getByRole('button', { name: 'ID', exact: true }).first().click();
   await page.waitForSelector('html[lang=id] #hero h1');

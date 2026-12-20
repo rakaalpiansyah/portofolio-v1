@@ -16,6 +16,7 @@ async function open(t) {
   page.setDefaultTimeout(12000);
   await page.goto(process.argv[2] || 'http://127.0.0.1:4173');
   await page.waitForSelector('#hero[data-idle]');
+  await page.waitForSelector('#projects article', { state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
   return page;
 }

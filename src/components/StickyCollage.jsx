@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLanguage } from '../context/LanguageContext';
@@ -107,7 +108,7 @@ export default function StickyCollage() {
   const cardRefs = useRef([]);
   const imgRefs = useRef([]);
 
-  useEffect(() => {
+  useNearbyEffect(wrapRef, () => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -217,7 +218,7 @@ export default function StickyCollage() {
     mm.add('(max-width: 767px)', () => setupCollageScroll(4, true));
 
     return () => mm.revert();
-  }, []);
+  });
 
   return (
     <div

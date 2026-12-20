@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, useTransform } from 'framer-motion';
@@ -40,7 +41,7 @@ function ScrollFannedCard({ card, index, progress, prefersReduced }) {
         className={`block w-full h-full rounded-xl overflow-hidden border-2 border-[#11120E] bg-[#161812] shadow-[4px_4px_0_0_#11120E] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${card.hoverClass}`}
       >
         <img
-          src={card.src}
+          data-src={card.src}
           alt={card.alt}
           loading="lazy"
           decoding="async"
@@ -57,7 +58,6 @@ export default function Contact() {
   const sectionRef = useRef(null);
   const discScrubRef = useRef(null);
   const discRef = useRef(null);
-  const formPanelRef = useRef(null);
   const nameInputRef = useRef(null);
 
   const [copied, setCopied] = useState(false);
@@ -78,9 +78,10 @@ export default function Contact() {
 
   const scrollYProgress = useVisibleScroll(sectionRef, 'start end', 'end start', !prefersReduced);
 
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const section = sectionRef.current;
     if (!section) return;
+    section.querySelectorAll('[data-contact-photo] img').forEach(img => { img.src = img.dataset.src; });
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
 
@@ -140,12 +141,7 @@ export default function Contact() {
     }, section);
 
     return () => ctx.revert();
-  }, []);
-
-  useEffect(() => {
-    if (!formPanelRef.current) return;
-    formPanelRef.current.inert = !formOpen;
-  }, [formOpen]);
+  });
 
   const handleDiscPointerMove = (e) => {
     const disc = discRef.current;
@@ -401,7 +397,6 @@ export default function Contact() {
                     href={soc.href}
                     target="_blank"
                     rel="me noopener noreferrer"
-                    aria-label={soc.ariaLabel}
                     title={soc.ariaLabel}
                     className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/85 border border-[#282B1E]/15 hover:border-[#282B1E] hover:bg-[#282B1E] hover:text-[#D2FF00] text-[#11120E] inline-flex items-center justify-between gap-2.5 font-mono text-[11px] uppercase tracking-[0.06em] whitespace-nowrap transition-colors"
                   >
@@ -434,7 +429,7 @@ export default function Contact() {
                 onPointerLeave={handleDiscPointerLeave}
                 onPointerCancel={handleDiscPointerLeave}
                 data-cursor="OPEN"
-                aria-label={t.contact.formToggleOpen}
+                aria-description={t.contact.formToggleOpen}
                 className="group relative w-full h-[250px] sm:h-[310px] flex items-center justify-center rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#282B1E]"
               >
                 {/* Framer Motion Scroll-Linked Fanned Editorial Cards */}
@@ -500,7 +495,7 @@ export default function Contact() {
 
         {/* Inline Smooth Expand/Collapse Direct Message Form */}
         <div
-          ref={formPanelRef}
+          inert={formOpen ? undefined : ''}
           className="kx-accordion-panel"
           data-open={formOpen ? 'true' : 'false'}
           aria-hidden={!formOpen}

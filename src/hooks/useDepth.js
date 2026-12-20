@@ -2,13 +2,21 @@ import { useEffect } from 'react';
 import gsap from 'gsap';
 
 // Only animate an inner surface. ScrollTrigger retains control of its outer frame.
-export default function useDepth(root) {
+export default function useDepth(root, ready) {
   useEffect(() => {
+    if (!ready) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const controller = new AbortController();
       const options = { signal: controller.signal, passive: true };
-      root.current.querySelectorAll('[data-depth]').forEach((el) => {
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          observer.unobserve(entry.target);
+          attach(entry.target);
+        }
+      }, { rootMargin: '420px 0px' });
+      function attach(el) {
         const range = Number(el.dataset.depth);
         const spring = { duration: 0.38, ease: 'power3.out' };
         const turn = gsap.quickTo(el, 'rotationY', spring);
@@ -36,9 +44,13 @@ export default function useDepth(root) {
         ['pointerleave', 'pointerup', 'pointercancel'].forEach((type) =>
           el.addEventListener(type, release, options),
         );
-      });
-      return () => controller.abort();
+      }
+      root.current.querySelectorAll('[data-depth]').forEach(el => observer.observe(el));
+      return () => {
+        observer.disconnect();
+        controller.abort();
+      };
     });
     return () => mm.revert();
-  }, [root]);
+  }, [root, ready]);
 }

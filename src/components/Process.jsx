@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLanguage } from '../context/LanguageContext';
@@ -24,14 +25,14 @@ export default function Process() {
       if (!entry.isIntersecting) return;
       observer.disconnect();
       monitorImgRefs.current.forEach(img => {
-        if (img) img.loading = 'eager';
+        if (img) img.src = img.dataset.src;
       });
     }, { rootMargin: '900px 0px' });
     observer.observe(sectionRef.current);
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
+  useNearbyEffect(sectionRef, () => {
     const section = sectionRef.current;
     if (!section) return;
 
@@ -211,7 +212,7 @@ export default function Process() {
       });
       ctx.revert();
     };
-  }, []);
+  });
 
   const handleCardSelect = (idx) => {
     manualLockUntilRef.current = Date.now() + 800;
@@ -281,9 +282,8 @@ export default function Process() {
                   ref={(el) => {
                     monitorImgRefs.current[idx] = el;
                   }}
-                  src={step.image}
+                  data-src={step.image}
                   alt={step.title}
-                  loading="lazy"
                   decoding="async"
                   className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 lg:transition-none ${
                     idx === activeStep

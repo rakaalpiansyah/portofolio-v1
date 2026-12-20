@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useNearbyEffect from '../hooks/useNearbyEffect';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUp, ArrowUpRight } from '@phosphor-icons/react';
@@ -42,7 +43,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
   const ticketRef = useRef(null);
   const sigRef = useRef(null);
 
-  useEffect(() => {
+  useNearbyEffect(footerRef, () => {
     const footer = footerRef.current;
     if (!footer) return;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,7 +120,7 @@ export default function Footer({ onNavigate, onScrollTop }) {
     }, footer);
 
     return () => ctx.revert();
-  }, []);
+  });
 
   const handleLink = (e, href) => {
     e.preventDefault();

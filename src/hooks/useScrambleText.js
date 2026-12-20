@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+';
 
-export function useScrambleText(targetText, { triggerOnView = true, duration = 680, delay = 0 } = {}) {
+export function useScrambleText(targetText, { triggerOnView = true, duration = 680, delay = 0, initialStart } = {}) {
   const ref = useRef(null);
   const [displayText, setDisplayText] = useState(targetText);
   const hasPlayedRef = useRef(false);
+  const firstStart = useRef(initialStart);
 
   useEffect(() => {
     const prefersReducedMotion =
@@ -23,7 +24,9 @@ export function useScrambleText(targetText, { triggerOnView = true, duration = 6
 
     const runScramble = () => {
       const length = targetText.length;
-      const startTime = performance.now();
+      const startTime = firstStart.current || performance.now();
+      firstStart.current = undefined;
+      if (performance.now() >= startTime + duration) return;
 
       const step = (now) => {
         const elapsed = now - startTime;
