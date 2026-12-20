@@ -63,7 +63,7 @@ function getPinSafeCoords(el, wrapperEl) {
  * section anchors while remaining strictly within [12, width - 12].
  */
 function buildThreadPath(rawPoints, width) {
-  if (!rawPoints || !rawPoints.length || width <= 24) return '';
+  if (!rawPoints || !rawPoints.length || width <= 24) return null;
 
   const minX = 12;
   const maxX = Math.max(minX + 1, width - 12);
@@ -74,10 +74,7 @@ function buildThreadPath(rawPoints, width) {
     .map((p) => ({ x: clampX(p.x), y: p.y }))
     .sort((a, b) => a.y - b.y);
 
-  if (!sorted.length) return '';
-  if (sorted.length === 1) {
-    return `M ${sorted[0].x.toFixed(1)} ${sorted[0].y.toFixed(1)}`;
-  }
+  if (sorted.length < 2) return null;
 
   // Enforce a minimum vertical separation so tight seams never create sharp kinks.
   const pts = [{ ...sorted[0] }];
@@ -160,6 +157,7 @@ function buildThreadPath(rawPoints, width) {
     }
   }
 
+  const samples = [{ ...waypoints[0], length: 0 }];
   let d = `M ${waypoints[0].x.toFixed(1)} ${waypoints[0].y.toFixed(1)}`;
   for (let i = 0; i < n - 1; i++) {
     const p0 = waypoints[i];
@@ -171,31 +169,45 @@ function buildThreadPath(rawPoints, width) {
     const c2x = clampX(p1.x - (m[i + 1] * dy) / 3);
 
     d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-  }
 
-  return d;
-}
-
-/**
- * Binary search the path length corresponding to a target document Y coordinate.
- * Valid because y(t) is strictly non-decreasing along the trisected spline.
- */
-function lenForTargetY(pathEl, totalLen, targetY) {
-  if (!pathEl || totalLen <= 0) return 0;
-  if (targetY <= pathEl.getPointAtLength(0).y) return 0;
-  if (targetY >= pathEl.getPointAtLength(totalLen).y) return totalLen;
-
-  let lo = 0;
-  let hi = totalLen;
-  for (let i = 0; i < 18; i++) {
-    const mid = (lo + hi) * 0.5;
-    if (pathEl.getPointAtLength(mid).y < targetY) {
-      lo = mid;
-    } else {
-      hi = mid;
+    // Y is linear in t. Bound the chord error in X by max |x''| / (8 * steps²).
+    const curvature = 6 * Math.max(
+      Math.abs(p0.x - 2 * c1x + c2x),
+      Math.abs(c1x - 2 * c2x + p1.x),
+    );
+    const steps = Math.max(1, Math.ceil(Math.sqrt(curvature / (8 * 0.05))));
+    for (let j = 1; j <= steps; j++) {
+      const t = j / steps;
+      const u = 1 - t;
+      const x = u ** 3 * p0.x + 3 * u * t * (u * c1x + t * c2x) + t ** 3 * p1.x;
+      const y = p0.y + t * dy;
+      const prev = samples[samples.length - 1];
+      samples.push({ x, y, length: prev.length + Math.hypot(x - prev.x, y - prev.y) });
     }
   }
-  return (lo + hi) * 0.5;
+
+  return { pathData: d, samples };
+}
+
+// Both Y and distance increase along the path, so the same table works in both directions.
+function sampleAt(samples, key, value) {
+  let lo = 0;
+  let hi = samples.length - 1;
+  if (value <= samples[lo][key]) return samples[lo];
+  if (value >= samples[hi][key]) return samples[hi];
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid][key] < value) lo = mid;
+    else hi = mid;
+  }
+  const a = samples[lo];
+  const b = samples[hi];
+  const t = (value - a[key]) / (b[key] - a[key]);
+  return {
+    x: a.x + t * (b.x - a.x),
+    y: a.y + t * (b.y - a.y),
+    length: a.length + t * (b.length - a.length),
+  };
 }
 
 export default function KineticThread({ wrapperRef, lang }) {
@@ -206,11 +218,7 @@ export default function KineticThread({ wrapperRef, lang }) {
   const tipDotRef = useRef(null);
   const mobileFillRef = useRef(null);
 
-  const [svgState, setSvgState] = useState({
-    width: 0,
-    height: 0,
-    pathData: '',
-  });
+  const [svgState, setSvgState] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   // Track user reduced-motion preference dynamically.
@@ -233,23 +241,23 @@ export default function KineticThread({ wrapperRef, lang }) {
     const measure = () => {
       if (!alive || !wrapperRef.current) return;
       if (window.innerWidth < 768) {
-        setSvgState((prev) =>
-          prev.pathData === '' ? prev : { width: 0, height: 0, pathData: '' }
-        );
+        setSvgState(null);
         return;
       }
 
       const w = wrapperEl.clientWidth;
-      const h = wrapperEl.scrollHeight;
+      // scrollHeight includes the old absolute SVG when a filter shortens the page.
+      const h = wrapperEl.clientHeight;
       const anchors = Array.from(wrapperEl.querySelectorAll('[data-thread-anchor]'));
       const points = anchors.map((el) => getPinSafeCoords(el, wrapperEl));
       const nextPath = buildThreadPath(points, w);
 
       setSvgState((prev) => {
-        if (prev.width === w && prev.height === h && prev.pathData === nextPath) {
+        if (!nextPath) return null;
+        if (prev?.width === w && prev.height === h && prev.pathData === nextPath.pathData) {
           return prev;
         }
-        return { width: w, height: h, pathData: nextPath };
+        return { width: w, height: h, ...nextPath };
       });
     };
 
@@ -311,10 +319,17 @@ export default function KineticThread({ wrapperRef, lang }) {
     }
 
     const inkEl = limeInkPathRef.current;
-    if (!inkEl || !svgState.pathData) return undefined;
+    if (!inkEl || !svgState) return undefined;
 
     const totalLen = inkEl.getTotalLength();
     if (!totalLen || !Number.isFinite(totalLen)) return undefined;
+    const { samples } = svgState;
+    const lengthScale = totalLen / samples[samples.length - 1].length;
+    const targetLength = (progress) => {
+      if (progress >= 0.995) return totalLen;
+      const y = window.scrollY + window.innerHeight * (0.24 + 0.52 * progress);
+      return sampleAt(samples, 'y', y).length * lengthScale;
+    };
 
     const paths = [glowPathRef.current, casingPathRef.current, inkEl].filter(Boolean);
     const dashLenStr = totalLen.toFixed(2);
@@ -324,12 +339,12 @@ export default function KineticThread({ wrapperRef, lang }) {
 
     const setDrawnLen = (len) => {
       const clamped = Math.min(totalLen, Math.max(0, len));
+      const pt = sampleAt(samples, 'length', clamped / lengthScale);
       const offsetStr = Math.max(0, totalLen - clamped).toFixed(2);
       paths.forEach((p) => {
         p.style.strokeDashoffset = offsetStr;
       });
 
-      const pt = inkEl.getPointAtLength(clamped);
       const cx = pt.x.toFixed(2);
       const cy = pt.y.toFixed(2);
       if (tipRingRef.current) {
@@ -347,8 +362,8 @@ export default function KineticThread({ wrapperRef, lang }) {
       return undefined;
     }
 
-    const initialY = window.scrollY + window.innerHeight * 0.24;
-    const lenProxy = { len: lenForTargetY(inkEl, totalLen, initialY) };
+    const scrollRange = Math.max(1, svgState.height - window.innerHeight);
+    const lenProxy = { len: targetLength(window.scrollY / scrollRange) };
     setDrawnLen(lenProxy.len);
 
     const quickLen = gsap.quickTo(lenProxy, 'len', {
@@ -377,12 +392,7 @@ export default function KineticThread({ wrapperRef, lang }) {
       end: 'bottom bottom',
       invalidateOnRefresh: true,
       onUpdate: (self) => {
-        const progress = self.progress;
-        const targetY =
-          window.scrollY + window.innerHeight * (0.24 + 0.52 * progress);
-        const targetLen =
-          progress >= 0.995 ? totalLen : lenForTargetY(inkEl, totalLen, targetY);
-        quickLen(targetLen);
+        quickLen(targetLength(self.progress));
 
         const speed = Math.min(1, Math.abs(self.getVelocity()) / 1800);
         quickHalo(speed);
@@ -398,12 +408,12 @@ export default function KineticThread({ wrapperRef, lang }) {
       gsap.killTweensOf(lenProxy);
       gsap.killTweensOf(haloProxy);
     };
-  }, [wrapperRef, svgState.pathData, svgState.width, svgState.height, reducedMotion]);
+  }, [wrapperRef, svgState, reducedMotion]);
 
   return (
     <>
       {/* Desktop kinetic telemetry spline */}
-      {svgState.pathData && svgState.width > 0 && svgState.height > 0 && (
+      {svgState && svgState.width > 0 && svgState.height > 0 && (
         <svg
           className="pointer-events-none absolute left-0 top-0 z-20 hidden md:block"
           width={svgState.width}

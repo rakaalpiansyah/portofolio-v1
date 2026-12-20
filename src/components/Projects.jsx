@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ArrowUpRight, GithubLogo } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import { useScrollControl } from '../context/ScrollControlContext';
+import useDesktopLayout from '../hooks/useDesktopLayout';
 import { STATIC_PROJECT_META } from '../data/projectsMeta';
 import ContourField from './ContourField';
 import ProjectVisual from './ProjectVisual';
@@ -35,6 +36,7 @@ export default function Projects() {
   }));
 
   const prefersReduced = Boolean(useReducedMotion());
+  const isDesktop = useDesktopLayout();
 
   const jumpToCard = (idx) => {
     const clamped = Math.max(0, Math.min(projects.length - 1, idx));
@@ -143,7 +145,7 @@ export default function Projects() {
   }, []);
 
   useEffect(() => {
-    if (prefersReduced) return;
+    if (prefersReduced || !isDesktop) return;
     const mm = gsap.matchMedia();
     mm.add('(min-width: 1024px) and (hover: hover) and (pointer: fine)', () => {
       const controller = new AbortController();
@@ -180,7 +182,7 @@ export default function Projects() {
       return () => controller.abort();
     });
     return () => mm.revert();
-  }, [prefersReduced]);
+  }, [prefersReduced, isDesktop]);
 
   // Desktop 3D Deck / Mobile Sticky Stack triggers
   useEffect(() => {
@@ -188,9 +190,8 @@ export default function Projects() {
     if (!section) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const mm = gsap.matchMedia();
-
-    mm.add('(min-width: 1024px)', () => {
+    const ctx = gsap.context(() => {
+      if (isDesktop) {
         const stage = pinStageRef.current;
         const cards = deckCardRefs.current.filter(Boolean);
         const count = cards.length;
@@ -298,9 +299,7 @@ export default function Projects() {
           deckTriggerRef.current = null;
           gsap.set(cards, { clearProps: 'transform,opacity,clipPath' });
         };
-      });
-
-      mm.add('(max-width: 1023px)', () => {
+      } else {
         const wraps = stickyWrapRefs.current.filter(Boolean);
         const cards = stickyCardRefs.current.filter(Boolean);
 
@@ -351,17 +350,11 @@ export default function Projects() {
         return () => {
           gsap.set(cards, { clearProps: 'transform,opacity,clipPath' });
         };
-      });
+      }
+    }, section);
 
-    const rafId = requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-    });
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      mm.revert();
-    };
-  }, [lang]);
+    return () => ctx.revert();
+  }, [lang, isDesktop]);
 
   const inspectShortLabel = t.projects.inspectShort || (lang === 'id' ? 'Detail' : 'Inspect');
 
@@ -626,9 +619,8 @@ export default function Projects() {
                 <div key={proj.id}>{renderDeckCardContent(proj, idx)}</div>
               ))}
             </div>
-          ) : (
-            <>
-              <div className="hidden lg:block space-y-4">
+          ) : isDesktop ? (
+              <div key="desktop" className="space-y-4">
                 <div className="relative h-[clamp(330px,50dvh,420px)] max-w-[960px] mx-auto w-full">
                   {projects.map((proj, idx) => (
                     <div
@@ -665,7 +657,8 @@ export default function Projects() {
                 </div>
               </div>
 
-              <div className="lg:hidden space-y-6 pb-8 max-w-[680px] mx-auto">
+          ) : (
+              <div key="mobile" className="space-y-6 pb-8 max-w-[680px] mx-auto">
                 {projects.map((proj, idx) => (
                   <div
                     key={proj.id}
@@ -691,7 +684,6 @@ export default function Projects() {
                   </div>
                 ))}
               </div>
-            </>
           )}
         </div>
       </div>

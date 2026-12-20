@@ -20,9 +20,8 @@ export function ScrollControlProvider({ children }) {
   const syncScrollEngines = useCallback(() => {
     const tokens = lockTokensRef.current;
     const anyModal = Array.from(tokens).some((tok) => MODAL_LOCK_TOKENS.has(tok));
-    const needsBodyOverflowLock = Array.from(tokens).some((tok) =>
-      BODY_OVERFLOW_LOCK_TOKENS.has(tok)
-    );
+    const needsBodyOverflowLock = (!lenisRef.current && anyModal) ||
+      Array.from(tokens).some(tok => BODY_OVERFLOW_LOCK_TOKENS.has(tok));
     const anyLock = tokens.size > 0;
 
     if (lenisRef.current) {

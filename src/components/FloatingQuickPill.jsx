@@ -115,7 +115,7 @@ export default function FloatingQuickPill({ topSentinelRef }) {
             className="absolute left-5 bottom-0 w-20 h-20 rounded-xl bg-white p-1 border-[2.5px] border-[#11120E] shadow-[3px_3px_0_0_#11120E] overflow-hidden"
           >
             <img
-              src="./projects/meeting-ai.jpg"
+              src="./projects/meeting-ai-thumb.webp"
               alt=""
               loading="lazy"
               decoding="async"
@@ -140,7 +140,7 @@ export default function FloatingQuickPill({ topSentinelRef }) {
             className="absolute right-5 bottom-0 w-20 h-20 rounded-xl bg-white p-1 border-[2.5px] border-[#11120E] shadow-[3px_3px_0_0_#11120E] overflow-hidden"
           >
             <img
-              src="./projects/plantvillage-ai.jpg"
+              src="./projects/plantvillage-ai-thumb.webp"
               alt=""
               loading="lazy"
               decoding="async"

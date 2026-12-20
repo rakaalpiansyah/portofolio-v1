@@ -1,7 +1,7 @@
 import useDepth from './hooks/useDepth';
 import useAmbientMotion from './hooks/useAmbientMotion';
 import './ambient.css';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -27,10 +27,28 @@ import { ScrollControlProvider, useScrollControl } from './context/ScrollControl
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
+// Changing the active navigation item should not rerender every section.
+const PortfolioSections = React.memo(function PortfolioSections({ onNavigate, scheduleRefresh }) {
+  return (
+    <>
+      <CurvedTransition fromColor="#282B1E" toColor="#F2F2EC" />
+      <Experience scheduleRefresh={scheduleRefresh} />
+      <div className="relative w-full">
+        <Capabilities onNavigate={onNavigate} scheduleRefresh={scheduleRefresh} />
+        <Projects />
+      </div>
+      <CurvedTransition fromColor="#11120E" toColor="#F2F2EC" />
+      <Process />
+      <Contact />
+    </>
+  );
+});
+
 function PortfolioShell() {
   const wrapperRef = useRef(null);
   const topSentinelRef = useRef(null);
   const syncThemeFnRef = useRef(null);
+  const refreshFrame = useRef(null);
   const [activeTheme, setActiveTheme] = useState('light');
   const [activeSection, setActiveSection] = useState('hero');
   const [preloaderDone, setPreloaderDone] = useState(() => {
@@ -55,10 +73,33 @@ function PortfolioShell() {
   useDepth(wrapperRef);
   const motionStopped = useAmbientMotion(wrapperRef, hasModalOpen);
 
-  // Initialize Lenis smooth scroll synced to GSAP ScrollTrigger
+  // Language changes rebuild multiple pinned sections in the same React commit.
+  const scheduleRefresh = useCallback(() => {
+    if (refreshFrame.current !== null) return;
+    refreshFrame.current = requestAnimationFrame(() => {
+      refreshFrame.current = null;
+      ScrollTrigger.refresh();
+    });
+  }, []);
+
+  useEffect(() => {
+    const cancelPendingRefresh = () => {
+      cancelAnimationFrame(refreshFrame.current);
+      refreshFrame.current = null;
+    };
+    ScrollTrigger.addEventListener('refresh', cancelPendingRefresh);
+    document.fonts?.addEventListener('loadingdone', scheduleRefresh);
+    return () => {
+      cancelPendingRefresh();
+      ScrollTrigger.removeEventListener('refresh', cancelPendingRefresh);
+      document.fonts?.removeEventListener('loadingdone', scheduleRefresh);
+    };
+  }, [scheduleRefresh]);
+
+  // Touch already scrolls natively. Keep Lenis's non-passive handlers off that path.
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || window.matchMedia('(pointer: coarse)').matches) return;
 
     let isDisposed = false;
     let updateLenis = null;
@@ -163,25 +204,9 @@ function PortfolioShell() {
     ScrollTrigger.addEventListener('refresh', scheduleSync);
     ScrollTrigger.addEventListener('scrollEnd', scheduleSync);
 
-    // The webfont stylesheet can arrive after fonts.ready and change a pinned track's height.
-    let refreshTimer;
-    let disposed = false;
-    const scheduleRefresh = () => {
-      if (disposed) return;
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        ScrollTrigger.refresh();
-        scheduleSync();
-      }, 100);
-    };
-    document.fonts?.addEventListener('loadingdone', scheduleRefresh);
-    document.fonts?.ready.then(scheduleRefresh);
     scheduleRefresh();
 
     return () => {
-      disposed = true;
-      document.fonts?.removeEventListener('loadingdone', scheduleRefresh);
-      clearTimeout(refreshTimer);
       if (rafId) cancelAnimationFrame(rafId);
       syncThemeFnRef.current = null;
       triggers.forEach((st) => st.kill());
@@ -190,7 +215,7 @@ function PortfolioShell() {
       ScrollTrigger.removeEventListener('refresh', scheduleSync);
       ScrollTrigger.removeEventListener('scrollEnd', scheduleSync);
     };
-  }, [lang]);
+  }, [lang, scheduleRefresh]);
 
   return (
     <div
@@ -229,15 +254,7 @@ function PortfolioShell() {
           />
           <About />
         </div>
-        <CurvedTransition fromColor="#282B1E" toColor="#F2F2EC" />
-        <Experience />
-        <div className="relative w-full">
-          <Capabilities onNavigate={scrollToTarget} />
-          <Projects />
-        </div>
-        <CurvedTransition fromColor="#11120E" toColor="#F2F2EC" />
-        <Process />
-        <Contact />
+        <PortfolioSections onNavigate={scrollToTarget} scheduleRefresh={scheduleRefresh} />
       </main>
 
       <Footer onNavigate={scrollToTarget} onScrollTop={scrollToTop} />

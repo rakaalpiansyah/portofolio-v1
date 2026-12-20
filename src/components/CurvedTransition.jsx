@@ -1,5 +1,6 @@
 import React, { useId, useRef } from 'react';
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { motion, useReducedMotion, useTransform } from 'framer-motion';
+import useVisibleScroll from '../hooks/useVisibleScroll';
 
 /**
  * Scroll-driven sculpted curved sheet transition between chapter grounds without gradient smear.
@@ -12,10 +13,7 @@ export default function CurvedTransition({ fromColor, toColor, className = '' })
   const isDarkFrom = /#282B1E|#11120E/i.test(fromColor);
 
   const prefersReduced = Boolean(useReducedMotion());
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ['start end', 'end start'],
-  });
+  const scrollYProgress = useVisibleScroll(ref, 'start end', 'end start', !prefersReduced);
   const archScaleY = useTransform(scrollYProgress, [0, 0.5, 1], [1, 0.72, 0.24]);
 
   return (

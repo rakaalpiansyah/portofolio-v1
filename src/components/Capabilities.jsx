@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { motion, useReducedMotion, useTransform } from 'framer-motion';
+import useVisibleScroll from '../hooks/useVisibleScroll';
 import { ArrowUpRight } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import ContourField from './ContourField';
@@ -11,10 +12,7 @@ gsap.registerPlugin(ScrollTrigger);
 function StickyCapCard({ index, total, isPinned, onClick, prefersReduced, children }) {
   const wrapRef = useRef(null);
   const isLast = index >= total - 1;
-  const { scrollYProgress } = useScroll({
-    target: wrapRef,
-    offset: ['start 25%', 'end 10%'],
-  });
+  const scrollYProgress = useVisibleScroll(wrapRef, 'start 25%', 'end 10%', !isLast && !prefersReduced);
   const scale = useTransform(scrollYProgress, [0, 1], [1, isLast ? 1 : 0.93]);
   const y = useTransform(scrollYProgress, [0, 1], [0, isLast ? 0 : -8]);
 
@@ -49,7 +47,7 @@ function StickyCapCard({ index, total, isPinned, onClick, prefersReduced, childr
   );
 }
 
-export default function Capabilities({ onNavigate }) {
+export default function Capabilities({ onNavigate, scheduleRefresh }) {
   const sectionRef = useRef(null);
   const contentWrapRef = useRef(null);
   const exitScrimRef = useRef(null);
@@ -75,17 +73,16 @@ export default function Capabilities({ onNavigate }) {
     };
 
     updateStickyTop();
-    const rafId = requestAnimationFrame(() => ScrollTrigger.refresh());
+    scheduleRefresh();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateStickyTop) : null;
     if (ro) ro.observe(section);
     window.addEventListener('resize', updateStickyTop, { passive: true });
 
     return () => {
-      cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
       window.removeEventListener('resize', updateStickyTop);
     };
-  }, [mobileFilter, lang]);
+  }, [mobileFilter, lang, scheduleRefresh]);
 
   useEffect(() => {
     const section = sectionRef.current;

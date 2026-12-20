@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion, useTransform } from 'framer-motion';
+import useVisibleScroll from '../hooks/useVisibleScroll';
 import {
   ArrowUpRight,
   CopySimple,
@@ -75,10 +76,7 @@ export default function Contact() {
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
+  const scrollYProgress = useVisibleScroll(sectionRef, 'start end', 'end start', !prefersReduced);
 
   useEffect(() => {
     const section = sectionRef.current;

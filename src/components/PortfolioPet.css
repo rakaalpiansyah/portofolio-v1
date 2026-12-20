@@ -24,8 +24,11 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  background: url('/raka-pet.webp') no-repeat 0 0 / 1800% 1200%;
+  background: url('/raka-pet-compact.webp') no-repeat 0 0 / 1800% 1200%;
   filter: drop-shadow(0 1px 1px #11120e40);
+}
+@media (min-width: 768px) and (min-resolution: 1.5dppx) {
+  .raka-pet span { background-image: url('/raka-pet.webp'); }
 }
 .raka-pet[data-perched] span {
   transform-origin: 50% 97%;

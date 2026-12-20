@@ -67,21 +67,32 @@ export function fallPlan({ left, top }, right, floor, vx, vy) {
 export function spritePlayer(pet) {
   const sprite = pet.firstElementChild;
   const extra = new Image();
-  extra.src = import.meta.env.BASE_URL + 'raka-ledge.webp';
   let previous, sheet;
   let raf, tick;
+
+  function preloadLedge() {
+    if (!extra.src) extra.src = import.meta.env.BASE_URL + 'raka-ledge.webp';
+  }
 
   function cancel() {
     cancelAnimationFrame(raf);
     clearTimeout(tick);
+    extra.onload = null;
   }
 
   function show(name, progress = 0) {
     const [first, length] = atlas.clips[name];
-    const frame = first + Math.min(length - 1, Math.floor(progress * length));
+    let frame = first + Math.min(length - 1, Math.floor(progress * length));
+    const split = atlas.cols * atlas.rows;
+    extra.onload = null;
+    if (frame >= split && (!extra.complete || !extra.naturalWidth)) {
+      preloadLedge();
+      // Keep a matching pose visible on slow connections, including a static reduced-motion seat.
+      extra.onload = () => show(name, progress);
+      frame = atlas.clips[name === 'prepare' ? 'idle' : 'sit'][0];
+    }
     if (frame === previous) return;
     previous = frame;
-    const split = atlas.cols * atlas.rows;
     const ledge = frame >= split;
     const rows = ledge ? atlas.ledgeRows : atlas.rows;
     if (sheet !== ledge) {
@@ -128,5 +139,5 @@ export function spritePlayer(pet) {
       show('swing', Math.round(frame + steps * t * (2 - t)) % length / length);
     }, done);
   }
-  return { cancel, show, loop, play, finishSwing };
+  return { cancel, show, loop, play, finishSwing, preloadLedge };
 }

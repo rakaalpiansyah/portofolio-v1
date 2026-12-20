@@ -19,6 +19,19 @@ export default function Process() {
   const { lenisRef } = useScrollControl();
 
   useEffect(() => {
+    // Fully clipped slides can stay lazy even when the monitor is already visible.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      monitorImgRefs.current.forEach(img => {
+        if (img) img.loading = 'eager';
+      });
+    }, { rootMargin: '900px 0px' });
+    observer.observe(sectionRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
 
@@ -270,6 +283,7 @@ export default function Process() {
                   }}
                   src={step.image}
                   alt={step.title}
+                  loading="lazy"
                   decoding="async"
                   className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 lg:transition-none ${
                     idx === activeStep

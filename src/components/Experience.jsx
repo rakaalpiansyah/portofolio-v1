@@ -4,13 +4,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   motion,
   useReducedMotion,
-  useScroll,
   useTransform,
 } from 'framer-motion';
 import { MapPin } from '@phosphor-icons/react';
+import useDesktopLayout from '../hooks/useDesktopLayout';
 import { useLanguage } from '../context/LanguageContext';
 import ContourField from './ContourField';
 import StickyCollage from './StickyCollage';
+import useVisibleScroll from '../hooks/useVisibleScroll';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -54,10 +55,7 @@ const MARQUEE_ROW_TWO = [
 function StickyExpCard({ index, total, prefersReduced, children }) {
   const wrapRef = useRef(null);
   const isLast = index >= total - 1;
-  const { scrollYProgress } = useScroll({
-    target: wrapRef,
-    offset: ['start 22%', 'end 10%'],
-  });
+  const scrollYProgress = useVisibleScroll(wrapRef, 'start 22%', 'end 10%', !isLast && !prefersReduced);
   const scale = useTransform(scrollYProgress, [0, 1], [1, isLast ? 1 : 0.93]);
   const y = useTransform(scrollYProgress, [0, 1], [0, isLast ? 0 : -10]);
 
@@ -85,7 +83,7 @@ function StickyExpCard({ index, total, prefersReduced, children }) {
   );
 }
 
-export default function Experience() {
+export default function Experience({ scheduleRefresh }) {
   const { lang, t } = useLanguage();
   const sectionRef = useRef(null);
   const timelineWrapRef = useRef(null);
@@ -99,20 +97,10 @@ export default function Experience() {
   const marqueeRow2DriftRef = useRef(null);
 
   const prefersReduced = Boolean(useReducedMotion());
-  const [isLg, setIsLg] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
-  );
+  const isLg = useDesktopLayout();
   const [expFilter, setExpFilter] = useState('all');
   const [techCategory, setTechCategory] = useState('backend');
   const [activeTechId, setActiveTechId] = useState('laravel');
-
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const syncBreakpoint = () => setIsLg(mq.matches);
-    syncBreakpoint();
-    mq.addEventListener('change', syncBreakpoint);
-    return () => mq.removeEventListener('change', syncBreakpoint);
-  }, []);
 
   // Heading reveal, Toolkit panel reveal, and single Marquee velocity-skew animations
   useEffect(() => {
@@ -360,13 +348,9 @@ export default function Experience() {
       return () => ctx.revert();
     });
 
-    const refreshId = setTimeout(() => ScrollTrigger.refresh(), 60);
-
-    return () => {
-      clearTimeout(refreshId);
-      mm.revert();
-    };
-  }, [expFilter, lang, isLg]);
+    scheduleRefresh();
+    return () => mm.revert();
+  }, [expFilter, lang, isLg, scheduleRefresh]);
 
   const filteredExp =
     expFilter === 'all'

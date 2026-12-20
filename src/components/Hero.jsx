@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform } from 'framer-motion';
+import useVisibleScroll from '../hooks/useVisibleScroll';
 import { ArrowDown } from '@phosphor-icons/react';
 import { useLanguage } from '../context/LanguageContext';
 import useScrambleText from '../hooks/useScrambleText';
@@ -70,10 +71,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
   const words = t.hero.rotatingWords || [];
   const activeWord = words[wordIdx % Math.max(1, words.length)] || '';
 
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ['start start', 'end start'],
-  });
+  const scrollYProgress = useVisibleScroll(heroRef, 'start start', 'end start', !prefersReduced);
   const repelLeft = useSpring(0, { stiffness: 190, damping: 17 });
   const repelRight = useSpring(0, { stiffness: 190, damping: 17 });
   const pointerX = useSpring(0, { stiffness: 95, damping: 19 });
@@ -144,6 +142,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
     let lastTouchMs = -10000;
     let lastFrame = 0;
     let animId = null;
+    let dirty = null;
     const startMs = performance.now();
 
     const syncSize = () => {
@@ -152,6 +151,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
+      dirty = null;
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
     };
@@ -192,19 +192,33 @@ export default function Hero({ playing, onNavigate, ready = true }) {
         pushPoint(width * idleXRatio, height * idleYRatio, 0.78);
       }
 
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
       for (let i = points.length - 1; i >= 0; i--) {
-        points[i].life -= elapsed * 0.00144;
-        if (points[i].life <= 0) points.splice(i, 1);
+        const point = points[i];
+        point.life -= elapsed * 0.00144;
+        if (point.life <= 0) {
+          points.splice(i, 1);
+          continue;
+        }
+        left = Math.min(left, point.x);
+        right = Math.max(right, point.x);
+        top = Math.min(top, point.y);
+        bottom = Math.max(bottom, point.y);
       }
 
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (points.length < 2) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (dirty) {
+        ctx.clearRect(dirty.x, dirty.y, dirty.width, dirty.height);
+        dirty = null;
+      }
+      if (points.length < 2) return;
+      const maxW = width < 768 ? 16 : 24;
+      // The curve stays inside its control points, plus round caps and antialiasing.
+      const pad = maxW / 2 + 2;
+      dirty = { x: left - pad, y: top - pad, width: right - left + 2 * pad, height: bottom - top + 2 * pad };
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      const maxW = window.innerWidth < 768 ? 16 : 24;
       const headLife = points[points.length - 1]?.life ?? 1;
       ctx.globalAlpha = Math.min(1, headLife * 1.25);
 
@@ -449,7 +463,7 @@ export default function Hero({ playing, onNavigate, ready = true }) {
             </span>
 
             <span className="block overflow-hidden pt-[0.08em] pb-[0.12em] text-[clamp(1.9rem,5.2vw,4.6rem)] leading-[1.06]">
-              <span className="hero-line-inner flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-1.5">
+              <span className="hero-line-inner flex flex-col sm:flex-row sm:flex-wrap items-center justify-center sm:gap-x-4 gap-y-1.5">
                 <span className="ln-serif italic text-[#282B1E]">{t.hero.headlineLine2Left}</span>
                 <motion.span
                   layout

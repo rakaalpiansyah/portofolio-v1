@@ -162,6 +162,7 @@ export default function PortfolioPet({ stopped, hidden }) {
         return;
       }
       lastActivity = performance.now();
+      player.preloadLedge();
       if (perch) {
         cancelAnimationFrame(followFrame);
         followFrame = requestAnimationFrame(follow);
@@ -370,7 +371,10 @@ export default function PortfolioPet({ stopped, hidden }) {
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
       if (!moved && Math.hypot(dx, dy) < 4) return;
-      if (!moved) detach();
+      if (!moved) {
+        player.preloadLedge();
+        detach();
+      }
       if (!moved && active) {
         seated = drowsy = 0;
         pose('lift');
