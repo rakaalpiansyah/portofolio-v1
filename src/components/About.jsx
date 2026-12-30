@@ -512,7 +512,7 @@ export default function About({ ready }) {
                     href={href}
                     target={href.startsWith('http') ? '_blank' : undefined}
                     rel={href.startsWith('http') ? 'me noopener noreferrer' : 'me'}
-                    aria-label={`${handle} (${name})`}
+                    aria-label={ariaLabel}
                     title={ariaLabel}
                     className={`group min-h-[44px] px-3 py-2 rounded-xl bg-[#282B1E] border border-[#F2F2EC]/15 hover:border-[#D2FF00] hover:-translate-y-0.5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-between gap-2 ${spanClass}`}
                   >

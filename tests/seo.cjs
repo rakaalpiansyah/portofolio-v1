@@ -66,6 +66,27 @@ test('static HTML, profile graph, sitemap and image URLs agree without JavaScrip
   }
 });
 
+test('contact links show the profile owner and match the structured data', async t => {
+  for (const [lang, width] of [['id', 360], ['en', 1440]]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.goto(new URL('/?lang=' + lang, preview).href, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#contact a');
+    const graph = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())['@graph'];
+    const person = graph.find(node => node['@type'] === 'Person');
+    for (const [platform, url] of [
+      ['GitHub', 'https://github.com/rakaalpiansyah'],
+      ['LinkedIn', 'https://www.linkedin.com/in/rakaalpiansyah'],
+    ]) {
+      assert.ok(person.sameAs.includes(url));
+      const link = page.locator(`#contact a[href="${url}"]`);
+      assert.equal((await link.textContent()).trim(), platform + ' / ' + person.name);
+      assert.doesNotMatch(await link.getAttribute('rel'), /nofollow/);
+      assert.ok(await link.evaluate(a => a.scrollWidth <= a.clientWidth));
+    }
+  }
+});
+
 test('English deep link and language switch keep a single canonical URL', async t => {
   const page = await browser.newPage({ locale: 'id-ID', reducedMotion: 'reduce' });
   t.after(() => page.close());

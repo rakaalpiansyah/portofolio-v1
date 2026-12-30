@@ -280,19 +280,19 @@ export default function Contact() {
   const socialChannels = [
     {
       name: 'GitHub',
-      handle: '@rakaalpiansyah',
+      displayName: 'Raka Alpiansyah',
       ariaLabel: 'GitHub Raka Alpiansyah (@rakaalpiansyah)',
       href: 'https://github.com/rakaalpiansyah',
     },
     {
       name: 'LinkedIn',
-      handle: 'in/rakaalpiansyah',
+      displayName: 'Raka Alpiansyah',
       ariaLabel: 'LinkedIn Raka Alpiansyah (in/rakaalpiansyah)',
       href: 'https://www.linkedin.com/in/rakaalpiansyah',
     },
     {
       name: 'Instagram',
-      handle: '@vcols_',
+      displayName: '@vcols_',
       ariaLabel: 'Instagram Raka Alpiansyah (@vcols_)',
       href: 'https://www.instagram.com/vcols_/',
     },
@@ -400,8 +400,9 @@ export default function Contact() {
                     title={soc.ariaLabel}
                     className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/85 border border-[#282B1E]/15 hover:border-[#282B1E] hover:bg-[#282B1E] hover:text-[#D2FF00] text-[#11120E] inline-flex items-center justify-between gap-2.5 font-mono text-[11px] uppercase tracking-[0.06em] whitespace-nowrap transition-colors"
                   >
-                    <span>
-                      {soc.name} / {soc.handle}
+                    {/* Reserve the original handle's width so the buttons wrap at the same breakpoint. */}
+                    <span className={soc.name === 'LinkedIn' ? 'sm:pr-[calc(2ch+0.12em)]' : undefined}>
+                      {soc.name} / {soc.displayName}
                     </span>
                     <ArrowUpRight weight="bold" className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </a>
