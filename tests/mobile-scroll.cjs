@@ -102,6 +102,30 @@ test('only one project layout is mounted, including across breakpoint changes', 
   }
 });
 
+test('project index follows scrolling and supports keyboard selection', async t => {
+  const page = await open(t);
+  assert.equal(await page.locator('#projects article:visible').count(), 6);
+  assert.equal(await page.locator('#projects .sticky').count(), 0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const spacer = page.locator('#projects .pin-spacer');
+  await spacer.waitFor();
+  const tabs = page.locator('#projects [role=tab]');
+  assert.equal(await tabs.count(), 6);
+  for (const idx of [0, 1, 2, 3, 4, 5, 2]) {
+    await spacer.evaluate((el, i) => {
+      const rect = el.getBoundingClientRect();
+      scrollBy(0, rect.top + i * (rect.height - innerHeight) / 5);
+    }, idx);
+    await page.waitForFunction(i =>
+      document.querySelectorAll('#projects [role=tab]')[i].ariaSelected === 'true', idx);
+    const id = await tabs.nth(idx).getAttribute('aria-controls');
+    assert.equal(await page.locator('#projects article:visible').getAttribute('id'), id);
+  }
+  await tabs.nth(2).press('ArrowDown');
+  await page.waitForSelector('#projects [data-preview=plantvillage]');
+  assert.ok(await tabs.nth(3).evaluate(tab => tab === document.activeElement));
+});
+
 test('the moving ink trail clears just its previous bounds', async t => {
   const page = await open(t);
   const result = await page.locator('#hero canvas').evaluate(async canvas => {

@@ -95,7 +95,7 @@ export const translations = {
     projects: {
       indexLabel: 'KARYA PILIHAN',
       headingLine1: 'SISTEM PRODUKSI.',
-      headingLine2: 'RISET TERUJI.',
+      headingLine2: 'Riset teruji.',
       rangeLabel: '06 PROYEK / 2024 - 2026',
       footerStatement: 'DARI BACKEND LARAVEL HINGGA INFERENSI AI.',
       footerNote: 'Klik kartu atau tekan tombol untuk memeriksa arsitektur.',
@@ -621,7 +621,7 @@ export const translations = {
     projects: {
       indexLabel: 'SELECTED WORK',
       headingLine1: 'PRODUCTION SYSTEMS.',
-      headingLine2: 'APPLIED RESEARCH.',
+      headingLine2: 'Applied research.',
       rangeLabel: '06 PROJECTS / 2024 - 2026',
       footerStatement: 'FROM LARAVEL APIS TO EDGE AI INFERENCE.',
       footerNote: 'Select any card to inspect the engineering architecture.',

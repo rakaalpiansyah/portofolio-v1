@@ -2,7 +2,8 @@ const surfaces = [
   '#hero h1 .hero-line-inner .whitespace-nowrap',
   'main h2 > span:first-child', 'main h3.kx-display',
   'main .about-cred-item', 'main .exp-timeline-card', 'main .cap-pillar-card',
-  'main button[data-cursor="VIEW"]', 'main .dx-keycap-btn', 'main .dx-keycap-btn-dark',
+  '#projects [role="tab"]:first-child', 'main button[data-cursor="VIEW"]:not([role="tabpanel"] button)',
+  'main .dx-keycap-btn', 'main .dx-keycap-btn-dark',
   '#hero a.hero-bottom-item', 'footer .dx-keycap-btn-dark', 'footer .dx-ticket-mask',
 ].join(',');
 const controls = 'a,button,input,textarea,select,[role="button"],[role="tab"]';
@@ -41,7 +42,7 @@ function elementUnder(pet, x, y) {
 // current one, so their off-layer links shouldn't block a landing.
 export function visibleControls(pet) {
   const rects = [];
-  for (const node of document.querySelectorAll(controls)) {
+  for (const node of document.querySelectorAll(controls + ',#projects h2,#projects .project-caption p')) {
     if (node === pet || node.closest('[hidden],[inert]')) continue;
     const r = node.getBoundingClientRect();
     if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight ||
